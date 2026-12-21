@@ -14,10 +14,10 @@ import javax.crypto.SecretKey;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
 import io.javalin.Javalin;
+import io.javalin.http.Context;
+import io.javalin.http.HttpStatus;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -29,8 +29,8 @@ import jakarta.servlet.http.HttpServletRequest;
 public class Global {
     public static final Path root = Paths.get(""), dbPath = root.resolve(getEnvOrElse("DB_PATH", "database.db")), videoPath = root.resolve(getEnvOrElse("VIDEO_PATH", "videos"));
     public static final byte[] defaultProfilePic;
-    public static final Logger log = LoggerFactory.getLogger(VidShareApplication.class);
-    public static final ClassLoader classLoader = VidShareApplication.class.getClassLoader();
+    public static final Logger log = LoggerFactory.getLogger(Global.class);
+    public static final ClassLoader classLoader = Global.class.getClassLoader();
     public SecretKey jwtKey;
 
     /**
@@ -78,8 +78,23 @@ public class Global {
                 HttpServletRequest req = ctx.req();
                 log.info("{} request recieved from {} to {}.", req.getMethod(), req.getRemoteHost(), req.getRequestURI());
             });
-            
 
+            // General
+            GeneralAPI generalAPI = new GeneralAPI(this);
+            config.routes.post("/api/login", ctx -> generalAPI.verifyLogin(ctx, ctx.req()));
+            config.routes.post("/api/signup", ctx -> generalAPI.createLogin(ctx, ctx.req(), ctx.res()));
+            config.routes.post("/api/logout", ctx -> generalAPI.logout(ctx, ctx.req()));
+            config.routes.post("/api/bio-display/{userid}", ctx -> generalAPI.setBioAndDisplay(ctx, ctx.pathParam("userid"), ctx.req()));
+            
+            // Video
+            VideoAPI videoAPI = new VideoAPI(this);
+            config.routes.get("/api/video/show/{video}", ctx -> videoAPI.getVideo(ctx, ctx.pathParam("video")));
+            config.routes.post("/api/video/new", ctx -> videoAPI.uploadVideo(ctx, ctx.req()));
+
+            // Profile Pics
+            ProfilePicAPI pfpAPI = new ProfilePicAPI(this);
+            config.routes.get("/api/pfp/{userid}", ctx -> pfpAPI.getProfilePic(ctx, ctx.pathParam("userid")));
+            config.routes.post("/api/pfp/{userid}", ctx -> pfpAPI.setProfilePic(ctx, ctx.pathParam("userid"), ctx.req()));
 
             // Web pages
             PageManager pageManager = new PageManager(this);
@@ -185,8 +200,8 @@ public class Global {
         return new UUID(msb, lsb).toString();
     }
 
-    // Helper for ResponseEntity
-    public static <T> ResponseEntity<T> res(HttpStatus status) {
-        return ResponseEntity.status(status).build();
+    // Helper for status responses
+    public static void res(Context ctx, HttpStatus status) {
+        ctx.status(status);
     }
 }
