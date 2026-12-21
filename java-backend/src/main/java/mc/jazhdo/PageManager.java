@@ -1,6 +1,7 @@
 package mc.jazhdo;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
@@ -9,56 +10,53 @@ import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.ResourceLoader;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.util.StreamUtils;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.thymeleaf.TemplateEngine;
-import org.thymeleaf.context.Context;
+import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
+import io.javalin.http.ContentType;
+import io.javalin.http.Context;
+import io.javalin.http.HttpStatus;
 import jakarta.servlet.http.HttpServletRequest;
 import mc.jazhdo.DB.SQLStatement;
 
 @SuppressWarnings("CallToPrintStackTrace")
-@RequestMapping("")
-@Controller
 public class PageManager {
-    private final ResourceLoader resourceLoader;
-    private final Logger log = LoggerFactory.getLogger(VidShareApplication.class);
-    private final TemplateEngine templateEngine;
+    private final Logger log = Global.log;
+    private final ClassLoaderTemplateResolver resolver;
+    private final TemplateEngine templateEngine = new TemplateEngine();
     private final Global global;
 
-    public PageManager(Global global, ResourceLoader resourceLoader, TemplateEngine templateEngine) {
+    public PageManager(Global global) {
         this.global = global;
-        this.resourceLoader = resourceLoader;
-        this.templateEngine = templateEngine;
+        resolver = new ClassLoaderTemplateResolver(Global.classLoader);
+        resolver.setPrefix("template/");
+        templateEngine.setTemplateResolver(resolver);
     }
 
     // Helper functions
     private String uppercaseFirst(String input) {
         return input.substring(0, 1).toUpperCase() + input.substring(1);
     }
-    private String getPage(String pageName, Model model, Context pageContent) {
-        model.addAttribute("page", new Page(uppercaseFirst(pageName), templateEngine.process(pageName + ".html", pageContent)));
-        return "main";
+    private void getPage(Context ctx, String pageName) {
+        getPage(ctx, pageName, new org.thymeleaf.context.Context());
+    }
+    private void getPage(Context ctx, String pageName, org.thymeleaf.context.Context pageContent) {
+        // Profile pic logic
+        HttpServletRequest request = ctx.req();
+        String uid = Global.getCookieValue("uid", request.getCookies());
+        log.info("Request UID: {}", uid);
+
+        ctx.contentType(ContentType.TEXT_HTML).render("main.html", Map.of("pfp", uid != null ? uid : "default", "page", new Page(uppercaseFirst(pageName), templateEngine.process(pageName + ".html", pageContent))));
     }
     public record Page(String name, String content) {};
-    private String getErrorPage(HttpStatus status, Model model) {
-        Context pageContext = new Context();
-        String header = "Error " + Integer.toString(status.value()) + " " + switch (status) {
+    private void getErrorPage(Context ctx, HttpStatus status) {
+        org.thymeleaf.context.Context pageContext = new org.thymeleaf.context.Context();
+        String header = "Error " + Integer.toString(status.getCode()) + " " + switch (status) {
             case HttpStatus.BAD_REQUEST -> "Bad Request";
             case HttpStatus.NOT_FOUND -> "Not Found";
             case HttpStatus.MISDIRECTED_REQUEST -> "Misdirected Request";
@@ -66,21 +64,15 @@ public class PageManager {
             default -> "Unknown Error";
         };
         pageContext.setVariable("header", header);
-        return getPage("error", model, pageContext);
+        getPage(ctx, "error", pageContext);
     }
     private String formatTimestamp(long timestamp) {
         return DateFormat.getDateInstance(DateFormat.SHORT).format(new Date(timestamp));
     }
 
     // Homepage
-    @GetMapping(path = "/", produces = "text/html")
-    public String getHome(Model model, HttpServletRequest request) {
-        // Profile pic logic
-        String uid = Global.getCookieValue("uid", request.getCookies());
-        log.info("Request UID: {}", uid);
-        model.addAttribute("pfp", uid != null ? uid : "default");
-
-        Context context = new Context();
+    public void getHome(Context ctx) {
+        org.thymeleaf.context.Context context = new org.thymeleaf.context.Context();
         try {
             JSONArray results = DB.execute("SELECT v.id, v.thumbnail, v.title, v.description, v.timestamp, u.id AS uid, u.displayname, u.username FROM videos v JOIN users u ON v.uid = u.id ORDER BY v.rowid DESC LIMIT 50");
             List<HomepageVideo> videos = new ArrayList<>();
@@ -94,21 +86,17 @@ public class PageManager {
             context.setVariable("videos", videos);
         } catch (SQLException ex) {
             ex.printStackTrace();
-            return getErrorPage(HttpStatus.INTERNAL_SERVER_ERROR, model);
+            getErrorPage(ctx, HttpStatus.INTERNAL_SERVER_ERROR);
+            return;
         }
-        return getPage("home", model, context);
+        getPage(ctx, "home", context);
     }
     public record HomepageVideo(String link, String thumbnail, String title, String description, String date, String uid, String displayname, String username) {}
 
     // All other pages
-    @GetMapping(path = "/{page}", produces = "text/html")
-    public String getNormalPage(@PathVariable String page, Model model, HttpServletRequest request) {
-        // Profile pic logic
-        String uid = Global.getCookieValue("uid", request.getCookies());
-        log.info("Request UID: {}", uid);
-        model.addAttribute("pfp", uid != null ? uid : "default");
-
-        return switch (page) {
+    public void getNormalPage(Context ctx, String page) {
+        HttpServletRequest request = ctx.req();
+        switch (page) {
             case "search" -> {
                 String query = request.getParameter("q");
 
@@ -126,29 +114,28 @@ public class PageManager {
                     } catch (SQLException ex) {
                         ex.printStackTrace();
                         log.warn("Search Error: {}", ex.getMessage());
-                        yield getErrorPage(HttpStatus.INTERNAL_SERVER_ERROR, model);
+                        getErrorPage(ctx, HttpStatus.INTERNAL_SERVER_ERROR);
+                        return;
                     }
-                    Context context = new Context();
+                    org.thymeleaf.context.Context context = new org.thymeleaf.context.Context();
                     context.setVariable("results", searchResults);
                     context.setVariable("search", new SearchData(query, searchResults.isEmpty()));
-                    yield getPage("search", model, context);
-                } else yield getErrorPage(HttpStatus.BAD_REQUEST, model);
+                    getPage(ctx, "search", context);
+                } else getErrorPage(ctx, HttpStatus.BAD_REQUEST);
             }
-            case "login" -> getPage(page, model, new Context());
+            case "login" -> getPage(ctx, page, new org.thymeleaf.context.Context());
             case "watch" -> {
-                Context context = new Context();
+                org.thymeleaf.context.Context context = new org.thymeleaf.context.Context();
                 String videoID = request.getParameter("v");
                 log.info("Watching video: {}", videoID);
                 context.setVariable("id", videoID);
-                yield getPage("watch", model, context);
+                getPage(ctx, "watch", context);
             }
-            case "make" -> {
-                if (global.checkAuth(request)) yield getPage(page, model, new Context());
-                else yield getPage("login", model, new Context());
-            }
+            case "make" -> getPage(ctx, global.checkAuth(request) ? page : "login");
             case "profile" -> {
                 if (global.checkAuth(request)) {
-                    Context context = new Context();
+                    org.thymeleaf.context.Context context = new org.thymeleaf.context.Context();
+                    String uid = Global.getCookieValue("uid", request.getCookies());
                     context.setVariable("pfp", uid);
 
                     // Get user info
@@ -171,28 +158,32 @@ public class PageManager {
                     context.setVariable("bio", bio);
                     context.setVariable("timestamp", formatTimestamp(timestamp));
                     context.setVariable("uid", uid);
-                    yield getPage("profile", model, context);
-                } else yield getPage("login", model, new Context());
+                    getPage(ctx, "profile", context);
+                } else getPage(ctx, "login");
             }
             default -> {
                 if (page.startsWith("@")) {
-                    Context ctx = new Context();
+                    org.thymeleaf.context.Context pageContext = new org.thymeleaf.context.Context();
 
                     try {
                         JSONObject result = DB.executeFirst(new SQLStatement("SELECT id, displayname, bio, timestamp FROM users WHERE username = ?", page.substring(1)));
                         if (result != null) {
-                            ctx.setVariable("uid", result.getString("id"));
-                            ctx.setVariable("username", page.substring(1));
-                            ctx.setVariable("displayname", result.getString("displayname"));
-                            ctx.setVariable("bio", result.getString("bio"));
-                            ctx.setVariable("join", formatTimestamp(result.getLong("timestamp")));
-                        } else yield getErrorPage(HttpStatus.NOT_FOUND, model);
+                            pageContext.setVariable("uid", result.getString("id"));
+                            pageContext.setVariable("username", page.substring(1));
+                            pageContext.setVariable("displayname", result.getString("displayname"));
+                            pageContext.setVariable("bio", result.getString("bio"));
+                            pageContext.setVariable("join", formatTimestamp(result.getLong("timestamp")));
+                        } else {
+                            getErrorPage(ctx, HttpStatus.NOT_FOUND);
+                            return;
+                        }
                     } catch (SQLException ex) {
+                        ex.printStackTrace();
                     }
 
-                    // ctx.setVariable("user", )
-                    yield getPage("user", model, ctx);
-                } else yield getErrorPage(HttpStatus.NOT_FOUND, model);
+                    // pageContext.setVariable("user", )
+                    getPage(ctx, "user", pageContext);
+                } else getErrorPage(ctx, HttpStatus.NOT_FOUND);
             }
         };
     }
@@ -200,36 +191,27 @@ public class PageManager {
     public record SearchData(String query, boolean empty) {};
 
     // Resource pages
-    @GetMapping(path = "/js/{page}", produces = "text/javascript")
-    @ResponseBody 
-    public ResponseEntity<String> getJs(@PathVariable String page) {
-        return getRawFile(page + ".js", "text/javascript");
+    // @PathVariable String page
+    public void getJs(Context ctx, String page) {
+        getRawFile(ctx, page + ".js", ContentType.TEXT_JS);
     }
-    @GetMapping(path = "/css/{page}", produces = "text/css")
-    @ResponseBody 
-    public ResponseEntity<String> getCss(@PathVariable String page) {
-        return getRawFile(page + ".css", "text/css");
+    public void getCss(Context ctx, String page) {
+        getRawFile(ctx, page + ".css", ContentType.TEXT_CSS);
     }
-    private ResponseEntity<String> getRawFile(String fileName, String contentType) {
+    private void getRawFile(Context ctx, String fileName, ContentType contentType) {
         String fileContents = getFileContents(fileName);
-        return switch (fileContents) {
-            case "404" -> ResponseEntity.status(404).contentType(MediaType.APPLICATION_JSON).body("{\"status\":\"404\",\"message\":\"The wanted file was not found.\"}");
-            case "500" -> ResponseEntity.status(500).contentType(MediaType.APPLICATION_JSON).body("{\"status\":\"500\",\"message\":\"There was an problem loading the file.\"}");
-            default -> ResponseEntity.ok().contentType(MediaType.valueOf(contentType)).body(fileContents);
+        switch (fileContents) {
+            case "404" -> ctx.status(404).contentType(ContentType.APPLICATION_JSON).result("{\"status\":\"404\",\"message\":\"The wanted file was not found.\"}");
+            case "500" -> ctx.status(500).contentType(ContentType.APPLICATION_JSON).result("{\"status\":\"500\",\"message\":\"There was an problem loading the file.\"}");
+            default -> ctx.status(200).contentType(contentType).result(fileContents);
         };
     }
     private String getFileContents(String fileName) {
-        Resource file = resourceLoader.getResource("classpath:templates/" + fileName);
-        if (!file.exists()) return "404";
-
-        try {
-            return StreamUtils.copyToString(file.getInputStream(), StandardCharsets.UTF_8);
+        try (InputStream file = Global.classLoader.getResourceAsStream(fileName)) {
+            if (file == null) return "404";
+            return new String(file.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            try {
-                return StreamUtils.copyToString(file.getInputStream(), StandardCharsets.UTF_8);
-            } catch (IOException ex) {
-                return "502";
-            }
+            return "502";
         }
     }
 }

@@ -14,14 +14,10 @@ import javax.crypto.SecretKey;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.ApplicationContext;
-import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Component;
 
+import io.javalin.Javalin;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -30,13 +26,11 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 
 @SuppressWarnings("CallToPrintStackTrace")
-@Component 
 public class Global {
     public static final Path root = Paths.get(""), dbPath = root.resolve(getEnvOrElse("DB_PATH", "database.db")), videoPath = root.resolve(getEnvOrElse("VIDEO_PATH", "videos"));
     public static final byte[] defaultProfilePic;
     public static final Logger log = LoggerFactory.getLogger(VidShareApplication.class);
-    private static final ClassLoader classLoader = VidShareApplication.class.getClassLoader();
-    private final ApplicationContext applicationContext;
+    public static final ClassLoader classLoader = VidShareApplication.class.getClassLoader();
     public SecretKey jwtKey;
 
     /**
@@ -74,14 +68,32 @@ public class Global {
         defaultProfilePic = tempPFP;
     }
 
-    public Global(ApplicationContext applicationContext) {
-        this.applicationContext = applicationContext;
-    }
-
     // Startup
-    @EventListener(ApplicationReadyEvent.class) 
-    public void onApplicationReady() {
-        log.info("Starting up...");
+    public void main() {
+        log.info("Starting initialization..");
+        log.info("Setting up web server..");
+        Javalin app = Javalin.create(config -> {
+            // Request logger
+            config.routes.before(ctx -> {
+                HttpServletRequest req = ctx.req();
+                log.info("{} request recieved from {} to {}.", req.getMethod(), req.getRemoteHost(), req.getRequestURI());
+            });
+            
+
+
+            // Web pages
+            PageManager pageManager = new PageManager(this);
+            config.routes.get("/", ctx -> pageManager.getHome(ctx));
+            config.routes.get("/{page}", ctx -> pageManager.getNormalPage(ctx, ctx.pathParam("page")));
+
+            // Supplementary pages
+            config.routes.get("/js/{page}", ctx -> pageManager.getJs(ctx, ctx.pathParam("page")));
+            config.routes.get("/css/{page}", ctx -> pageManager.getCss(ctx, ctx.pathParam("page")));
+        });
+
+        log.info("Finished setting up web server. Starting web server..");
+        app.start("0.0.0.0", 8080);
+        log.info("Finished starting web server. Setting up database..");
 
         // Get environment values
         jwtKey = Keys.hmacShaKeyFor(getSafeEnvironmentVar("JWT_KEY").getBytes(StandardCharsets.UTF_8));
@@ -109,12 +121,14 @@ public class Global {
             ex.printStackTrace();
             log.error("Creating the database tables failed. Error: {}", ex.getMessage());
         }
+        log.info("Finished setting up database. Initialization completed.");
     }
+
     private String getSafeEnvironmentVar(String name) {
         String env = System.getenv(name);
         if (env == null) {
             log.error("Invalid " + name + " environment variable. Shutting down for safety reasons..");
-            System.exit(SpringApplication.exit(applicationContext, () -> 404));
+            System.exit(404);
         }
         return env;
     }

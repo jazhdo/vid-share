@@ -21,10 +21,15 @@
 
 	<dependencies>
         <!-- Thymeleaf -->
-		<dependency>
+		<!-- <dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-thymeleaf</artifactId>
-		</dependency>
+		</dependency> -->
+        <dependency>
+            <groupId>io.javalin</groupId>
+            <artifactId>javalin-rendering-thymeleaf</artifactId>
+            <version>7.3.0</version>
+        </dependency>
 
         <!-- SQLite Database -->
 		<dependency>
@@ -37,6 +42,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.javalin</groupId>
+            <artifactId>javalin</artifactId>
+            <version>7.3.0</version>
         </dependency>
 
         <!-- Secure Keys -->

@@ -58,7 +58,7 @@ public class VideoAPI {
         if (global.checkAuth(request)) {
             if (file == null || file.isEmpty() || thumbnail == null || thumbnail.isEmpty() || title == null || title.isEmpty() || description == null || description.isEmpty()) return ResponseEntity.status(400).body("empty");
 
-            // Copy video into place
+            // Copy video into place	
             String id = Global.newID();
             try {
                 DB.post("vid", BodyPublishers.ofByteArray(file.getBytes()), BodyHandlers.ofString(), "Content-Type", file.getContentType(), "File-Id", id);
