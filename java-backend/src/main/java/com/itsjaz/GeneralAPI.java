@@ -13,6 +13,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import com.itsjaz.DB.SQLStatement;
 
+import io.javalin.http.BadRequestResponse;
 import io.javalin.http.ContentType;
 import io.javalin.http.Context;
 import io.javalin.http.Cookie;
@@ -57,7 +58,7 @@ public class GeneralAPI {
                 
                 ctx.status(HttpStatus.OK);
             } else ctx.status(HttpStatus.UNAUTHORIZED);
-        } catch (JSONException ex) {
+        } catch (BadRequestResponse ex) {
             ctx.status(HttpStatus.NOT_FOUND);
         } catch (SQLException ex) {
             ex.printStackTrace();
@@ -67,8 +68,8 @@ public class GeneralAPI {
     }
     public record AuthRequest(String username, String password) {}
     public void createLogin(Context ctx, HttpServletRequest request, HttpServletResponse response) {
-        SignupRequest signupRequest = ctx.bodyAsClass(SignupRequest.class);
         try {
+            SignupRequest signupRequest = ctx.bodyAsClass(SignupRequest.class);
             String uid = Global.newID();
             int rows = DB.executeUpdate(new SQLStatement(
                 "INSERT INTO users (id, pfp, username, password, displayname, bio, followers) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -79,6 +80,7 @@ public class GeneralAPI {
                 // Token cookie
                 Cookie tokenCookie = new Cookie("token", Jwts.builder().subject(uid).issuedAt(new Date()).expiration(Date.from(new Date().toInstant().plus(Duration.ofHours(24)))).signWith(global.jwtKey).compact());
                 tokenCookie.setHttpOnly(true);
+                tokenCookie.setPath("/");
                 ctx.cookie(tokenCookie);
 
                 // User ID cookie
@@ -88,25 +90,28 @@ public class GeneralAPI {
 
                 ctx.status(HttpStatus.OK);
             }
-        } catch (SQLException ex) {
+        } catch (SQLException | BadRequestResponse ex) {
             ex.printStackTrace();
             ctx.status(HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
     public record SignupRequest(String username, String password) {}
     public void logout(Context ctx, HttpServletRequest request) {
-        ctx.status(HttpStatus.OK).header("Clear-Site-Data", "\"cookies\"");
+        ctx.removeCookie("uid");
+        ctx.removeCookie("token");
+        ctx.status(HttpStatus.OK);
     }
 
     // Set Bio & Display Name endpoints
+    public record BioAndDisplay(String bio, String display) {}
     public void setBioAndDisplay(Context ctx, String userid, HttpServletRequest request) {
         if (global.checkAuth(request, userid)) {
             try {
-                JSONObject json = new JSONObject(new String(request.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
-                int affected = DB.executeUpdate(new SQLStatement("UPDATE users SET bio = ?, displayname = ? WHERE id = ?", json.get("bio"), json.get("display"), userid));
+                BioAndDisplay bioAndDisplay = ctx.bodyAsClass(BioAndDisplay.class);
+                int affected = DB.executeUpdate(new SQLStatement("UPDATE users SET bio = ?, displayname = ? WHERE id = ?", bioAndDisplay.bio(), bioAndDisplay.display(), userid));
                 if (affected == 0) ctx.status(HttpStatus.INTERNAL_SERVER_ERROR);
                 else ctx.status(HttpStatus.OK);
-            } catch (SQLException | IOException | JSONException ex) {
+            } catch (SQLException | BadRequestResponse ex) {
                 ex.printStackTrace();
                 ctx.status(HttpStatus.INTERNAL_SERVER_ERROR);
             }
@@ -116,20 +121,22 @@ public class GeneralAPI {
     // // View endpoint
     // @PostMapping(path = "/api/views/{video}")
 
-    // // Likes endpoints
+    // Likes endpoints
     // @PostMapping(path = "/api/likes/{video}")
-    // public ResponseEntity<Void> setLike(@PathVariable String video, HttpServletRequest request) {
-    //     return switch (global.checkHostAndAuth(request, request.getParameter("uid"))) {
-    //         case 0 -> {
-    //             boolean toLike = request.getParameter("like").equals("true");
+    public void setLike(Context ctx, String video, HttpServletRequest request) {
+        if (global.checkAuth(request)) {
+            try {
+                DB.execute(
+                    new SQLStatement("INSERT INTO views (uid, video) VALUES (?, ?)", ctx.cookie("uid"), video),
+                    new SQLStatement("UPDATE videos SET views = (SELECT COUNT(DISTINCT uid) FROM views WHERE video = videos.id) WHERE id = ?", video, video)
+                );
+            } catch (SQLException ex) {
+                ex.printStackTrace();
+            }
 
-    //             yield ResponseEntity.ok().build();
-    //         }
-    //         case -1 -> ResponseEntity.status(401).build();
-    //         case -2 -> ResponseEntity.status(421).build();
-    //         default -> ResponseEntity.status(500).build();
-    //     };
-    // }
+            ctx.status(HttpStatus.OK);
+        } else ctx.status(HttpStatus.UNAUTHORIZED);
+    }
 
     // // Shares endpoints
 

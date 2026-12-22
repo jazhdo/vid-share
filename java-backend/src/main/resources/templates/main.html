@@ -141,6 +141,9 @@ header #profile img {
 header #pancake {
     display: none;
 }
+header #pancake:hover {
+    cursor: pointer;
+}
 header #pancake-menu {
     display: flex;
     flex-direction: column;
@@ -148,7 +151,7 @@ header #pancake-menu {
     top: 0px;
     right: 0px;
     z-index: 99;
-    background-color: darkgray;
+    background-color: hsl(0, 0%, 75%);
     align-items: center;
     border-radius: 43px;
     border-top-right-radius: 0px;
@@ -193,9 +196,6 @@ header #pancake-search-top h2 {
     font-size: 29px;
     font-weight: 500;
 }
-/* header #pancake-search #search {
-
-} */
 @media (max-width: 900px) {
     header a {
         display: none;
@@ -247,7 +247,7 @@ header #pancake-search-top h2 {
     display: flex;
     flex-direction: column;
     flex: 1;
-    padding: 40px;
+    padding: clamp(10px, 5vw, 40px);
 }
     </style>
 </head>

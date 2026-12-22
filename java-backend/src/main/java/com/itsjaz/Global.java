@@ -2,7 +2,6 @@ package com.itsjaz;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.SecureRandom;
@@ -15,7 +14,9 @@ import javax.crypto.SecretKey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.templateresolver.AbstractConfigurableTemplateResolver;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
+import org.thymeleaf.templateresolver.FileTemplateResolver;
 
 import io.javalin.Javalin;
 import io.javalin.http.Context;
@@ -30,13 +31,13 @@ import jakarta.servlet.http.HttpServletRequest;
 
 @SuppressWarnings("CallToPrintStackTrace")
 public class Global {
-    public static final Path root = Paths.get(""), dbPath = root.resolve(getEnvOrElse("DB_PATH", "database.db")), videoPath = root.resolve(getEnvOrElse("VIDEO_PATH", "videos")), filePath;
-    public static final boolean DEBUG = true;
-    // getEnvOrElse("DEBUG", "false") == "true";
+    public static final Path root = Paths.get(""), filePath;
+    public static final boolean DEBUG = getEnvOrElse("DEBUG", "false").equals("true");
     public static final byte[] defaultProfilePic;
     public static final Logger log = LoggerFactory.getLogger(Global.class);
     public static final ClassLoader classLoader = Global.class.getClassLoader();
-    public SecretKey jwtKey;
+    public JavalinThymeleaf thymeleaf;
+    public static SecretKey jwtKey;
 
     /**
      * Gets a system environment variable or returns a default value if its null
@@ -51,26 +52,18 @@ public class Global {
     }
 
     static {
-        // Create folders
-        try {
-            Files.createDirectories(videoPath);
-        } catch (IOException ex) {
-            ex.printStackTrace();
-            log.error("Creating the video directory failed. Error: {}", ex.getMessage());
-        }
-
         // Get default PFP
         byte[] tempPFP;
         try {
-            Path file = root.resolve(getEnvOrElse("DEFAULT_PFP", "cat.png"));
-            if (Files.exists(file)) tempPFP = Files.readAllBytes(file);
-            else tempPFP = classLoader.getResourceAsStream("cat.png").readAllBytes();
+            tempPFP = classLoader.getResourceAsStream("cat.png").readAllBytes();
         } catch (IOException ex) {
             ex.printStackTrace();
-            log.error("Getting the default PFP's bytes failed. Error: {}", ex.getMessage());
+            log.error("Getting the default PFP failed. Error: {}", ex.getMessage());
             tempPFP = new byte[0];
         }
         defaultProfilePic = tempPFP;
+        // Get jwt key
+        jwtKey = Keys.hmacShaKeyFor(getSafeEnvironmentVar("JWT_KEY").getBytes(StandardCharsets.UTF_8));
 
         if (DEBUG) {
             log.info("DEBUG mode on.");
@@ -89,11 +82,13 @@ public class Global {
                 log.info("{} request recieved from {} to {}.", req.getMethod(), req.getRemoteHost(), req.getRequestURI());
             });
 
-            // General
+            // Auth
             GeneralAPI generalAPI = new GeneralAPI(this);
             config.routes.post("/api/login", ctx -> generalAPI.verifyLogin(ctx, ctx.req()));
             config.routes.post("/api/signup", ctx -> generalAPI.createLogin(ctx, ctx.req(), ctx.res()));
             config.routes.post("/api/logout", ctx -> generalAPI.logout(ctx, ctx.req()));
+
+            // Profile settings
             config.routes.post("/api/bio-display/{userid}", ctx -> generalAPI.setBioAndDisplay(ctx, ctx.pathParam("userid"), ctx.req()));
             
             // Video
@@ -101,20 +96,29 @@ public class Global {
             config.routes.get("/api/video/show/{video}", ctx -> videoAPI.getVideo(ctx, ctx.pathParam("video")));
             config.routes.post("/api/video/new", ctx -> videoAPI.uploadVideo(ctx, ctx.req()));
 
-            // Profile Pics
+            // Profile pics
             ProfilePicAPI pfpAPI = new ProfilePicAPI(this);
             config.routes.get("/api/pfp/{userid}", ctx -> pfpAPI.getProfilePic(ctx, ctx.pathParam("userid")));
             config.routes.post("/api/pfp/{userid}", ctx -> pfpAPI.setProfilePic(ctx, ctx.pathParam("userid"), ctx.req()));
 
             // Thymeleaf
-            ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver(Global.classLoader);
-            resolver.setPrefix("templates/");
+            AbstractConfigurableTemplateResolver resolver;
+            if (DEBUG) {
+                resolver = new FileTemplateResolver();
+                resolver.setPrefix("src/main/resources/templates/");
+                resolver.setCacheable(false);
+            } else {
+                resolver = new ClassLoaderTemplateResolver();
+                resolver.setPrefix("templates/");
+                resolver.setCacheable(true);
+            }
             TemplateEngine templateEngine = new TemplateEngine();
             templateEngine.setTemplateResolver(resolver);
-            config.fileRenderer(new JavalinThymeleaf(templateEngine));
+            thymeleaf = new JavalinThymeleaf(templateEngine);
+            config.fileRenderer(thymeleaf);
 
             // Web pages
-            PageManager pageManager = new PageManager(this, templateEngine);
+            PageManager pageManager = new PageManager(this);
             config.routes.get("/", ctx -> pageManager.getHome(ctx));
             config.routes.get("/{page}", ctx -> pageManager.getNormalPage(ctx, ctx.pathParam("page")));
 
@@ -127,9 +131,6 @@ public class Global {
         log.info("Finished setting up web server. Starting web server..");
         app.start("0.0.0.0", 8080);
         log.info("Finished starting web server. Setting up database..");
-
-        // Get environment values
-        jwtKey = Keys.hmacShaKeyFor(getSafeEnvironmentVar("JWT_KEY").getBytes(StandardCharsets.UTF_8));
 
         // Database tables
         try {

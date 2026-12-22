@@ -36,10 +36,10 @@ h1 {
         <div class="lower">
             <h2 class="title" th:text="*{title}"></h2>
             <p class="description" th:text="*{description}">Description here</p>
-            <div class="author" th:data-username="*{username}" onclick="window.location.href = '/@' + this.getAttribute('data-username')">
+            <a class="author" th:href="|/@*{username}|">
                 <img th:src="|/api/pfp/*{uid}|">
                 <p th:text="|@*{displayname}|"></p>
-            </div>
+            </a>
             <p class="date" th:text="*{date}"></p>
         </div>
     </div>

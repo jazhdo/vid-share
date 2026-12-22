@@ -12,6 +12,7 @@ import java.sql.SQLException;
 import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -35,12 +36,10 @@ import jakarta.servlet.http.HttpServletRequest;
 @SuppressWarnings("CallToPrintStackTrace")
 public class PageManager {
     private final Logger log = Global.log;
-    private final TemplateEngine templateEngine;
     private final Global global;
 
-    public PageManager(Global global, TemplateEngine templateEngine) {
+    public PageManager(Global global) {
         this.global = global;
-        this.templateEngine = templateEngine;
     }
 
     // Helper functions
@@ -48,9 +47,9 @@ public class PageManager {
         return input.substring(0, 1).toUpperCase() + input.substring(1);
     }
     private void getPage(Context ctx, String pageName) {
-        getPage(ctx, pageName, new org.thymeleaf.context.Context());
+        getPage(ctx, pageName, Map.of());
     }
-    private void getPage(Context ctx, String pageName, org.thymeleaf.context.Context pageContent) {
+    private void getPage(Context ctx, String pageName, Map<String, Object> pageContent) {
         // Profile pic logic
         HttpServletRequest request = ctx.req();
         String uid = Global.getCookieValue("uid", request.getCookies());
@@ -59,20 +58,15 @@ public class PageManager {
         String pfp = uid != null ? uid : "default";
         ctx.contentType(ContentType.TEXT_HTML);
         if (Global.DEBUG) {
-            TemplateEngine tempEngine = new TemplateEngine();
-            org.thymeleaf.context.Context first = new org.thymeleaf.context.Context();
-            first.setVariable("pfp", pfp);
             try {
-                first.setVariable("page", new Page(uppercaseFirst(pageName), pageName != "blank" ? tempEngine.process(Files.readString(Global.filePath.resolve(pageName + ".html")), pageContent) : ""));
-                ctx.result(tempEngine.process(Files.readString(Global.filePath.resolve("main.html")), first));
-            } catch (IOException ex) {
+                ctx.result(global.thymeleaf.render("main.html", Map.of("pfp", pfp, "page", new Page(uppercaseFirst(pageName), pageName != "blank" ? global.thymeleaf.render(pageName + ".html", pageContent, ctx) : "")), ctx));
+            } catch (Throwable ex) {
                 ex.printStackTrace();
             }
-        } else ctx.render("main.html", Map.of("pfp", pfp, "page", new Page(uppercaseFirst(pageName), templateEngine.process(pageName + ".html", pageContent))));
+        } else ctx.render("main.html", Map.of("pfp", pfp, "page", new Page(uppercaseFirst(pageName), global.thymeleaf.render(pageName + ".html", pageContent, ctx))));
     }
     public record Page(String name, String content) {};
     private void getErrorPage(Context ctx, HttpStatus status) {
-        org.thymeleaf.context.Context pageContext = new org.thymeleaf.context.Context();
         String header = "Error " + Integer.toString(status.getCode()) + " " + switch (status) {
             case HttpStatus.BAD_REQUEST -> "Bad Request";
             case HttpStatus.NOT_FOUND -> "Not Found";
@@ -80,8 +74,7 @@ public class PageManager {
             case HttpStatus.INTERNAL_SERVER_ERROR -> "Internal Server Error";
             default -> "Unknown Error";
         };
-        pageContext.setVariable("header", header);
-        getPage(ctx, "error", pageContext);
+        getPage(ctx, "error", Map.of("header", header));
     }
     private String formatTimestamp(long timestamp) {
         return DateFormat.getDateInstance(DateFormat.SHORT).format(new Date(timestamp));
@@ -89,7 +82,6 @@ public class PageManager {
 
     // Homepage
     public void getHome(Context ctx) {
-        org.thymeleaf.context.Context context = new org.thymeleaf.context.Context();
         try {
             JSONArray results = DB.execute("SELECT v.id, v.thumbnail, v.title, v.description, v.timestamp, u.id AS uid, u.displayname, u.username FROM videos v JOIN users u ON v.uid = u.id ORDER BY v.rowid DESC LIMIT 50");
             List<HomepageVideo> videos = new ArrayList<>();
@@ -100,13 +92,12 @@ public class PageManager {
                     "Uploaded " + formatTimestamp(result.getLong("timestamp")), result.getString("uid"), result.getString("displayname"), result.getString("username")
                 ));
             }
-            context.setVariable("videos", videos);
+            getPage(ctx, "home", Map.of("videos", videos));
         } catch (SQLException ex) {
             ex.printStackTrace();
             getErrorPage(ctx, HttpStatus.INTERNAL_SERVER_ERROR);
             return;
         }
-        getPage(ctx, "home", context);
     }
     public record HomepageVideo(String link, String thumbnail, String title, String description, String date, String uid, String displayname, String username) {}
 
@@ -138,26 +129,21 @@ public class PageManager {
                         getErrorPage(ctx, HttpStatus.INTERNAL_SERVER_ERROR);
                         return;
                     }
-                    org.thymeleaf.context.Context context = new org.thymeleaf.context.Context();
-                    context.setVariable("results", searchResults);
-                    context.setVariable("search", new SearchData(query, searchResults.isEmpty()));
-                    getPage(ctx, "search", context);
+                    getPage(ctx, "search", Map.of("results", searchResults, "search", new SearchData(query, searchResults.isEmpty())));
                 } else getErrorPage(ctx, HttpStatus.BAD_REQUEST);
             }
-            case "login" -> getPage(ctx, page, new org.thymeleaf.context.Context());
+            case "login" -> getPage(ctx, page);
             case "watch" -> {
-                org.thymeleaf.context.Context context = new org.thymeleaf.context.Context();
                 String videoID = request.getParameter("v");
                 log.info("Watching video: {}", videoID);
-                context.setVariable("id", videoID);
-                getPage(ctx, "watch", context);
+                getPage(ctx, "watch", Map.of("id", videoID));
             }
             case "make" -> getPage(ctx, global.checkAuth(request) ? page : "login");
             case "profile" -> {
                 if (global.checkAuth(request)) {
-                    org.thymeleaf.context.Context context = new org.thymeleaf.context.Context();
+                    Map<String, Object> context = new HashMap<>();
                     String uid = Global.getCookieValue("uid", request.getCookies());
-                    context.setVariable("pfp", uid);
+                    context.put("pfp", uid);
 
                     // Get user info
                     String displayName = "Error", username = "Error", bio = "Error fetching bio";
@@ -174,26 +160,26 @@ public class PageManager {
                     } catch (SQLException ex) {
                         ex.printStackTrace();
                     }
-                    context.setVariable("display", displayName);
-                    context.setVariable("username", username);
-                    context.setVariable("bio", bio);
-                    context.setVariable("timestamp", formatTimestamp(timestamp));
-                    context.setVariable("uid", uid);
+                    context.put("display", displayName);
+                    context.put("username", username);
+                    context.put("bio", bio);
+                    context.put("timestamp", formatTimestamp(timestamp));
+                    context.put("uid", uid);
                     getPage(ctx, "profile", context);
                 } else getPage(ctx, "login");
             }
             default -> {
                 if (page.startsWith("@")) {
-                    org.thymeleaf.context.Context pageContext = new org.thymeleaf.context.Context();
+                    Map<String, Object> pageContext = new HashMap<>();
 
                     try {
                         JSONObject result = DB.executeFirst(new SQLStatement("SELECT id, displayname, bio, timestamp FROM users WHERE username = ?", page.substring(1)));
                         if (result != null) {
-                            pageContext.setVariable("uid", result.getString("id"));
-                            pageContext.setVariable("username", page.substring(1));
-                            pageContext.setVariable("displayname", result.getString("displayname"));
-                            pageContext.setVariable("bio", result.getString("bio"));
-                            pageContext.setVariable("join", formatTimestamp(result.getLong("timestamp")));
+                            pageContext.put("uid", result.getString("id"));
+                            pageContext.put("username", page.substring(1));
+                            pageContext.put("displayname", result.getString("displayname"));
+                            pageContext.put("bio", result.getString("bio"));
+                            pageContext.put("join", formatTimestamp(result.getLong("timestamp")));
                         } else {
                             getErrorPage(ctx, HttpStatus.NOT_FOUND);
                             return;

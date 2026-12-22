@@ -21,13 +21,14 @@
     display: flex;
     align-items: center;
 
-    padding: 10px;
-    padding-right: 34px;
+    padding: 5px;
 
     background-color: hsl(0, 0%, 90%);
     border-radius: 100px;
 
     width: fit-content;
+
+    text-decoration: none;
 }
 .author:hover {
     background-color: hsl(0, 0%, 87%);
@@ -37,8 +38,6 @@
     width: 50px;
     height: 50px;
 
-    margin-left: 2px;
-    
     border-radius: 100px;
     border: solid hsla(0, 0%, 70%) 4px;
 
@@ -50,7 +49,7 @@
 .author p {
     font-size: 19px;
     font-weight: 500;
+    color: black;
 
-    padding: 0px;
-    margin-left: 15px;
+    margin: 17px;
 }
