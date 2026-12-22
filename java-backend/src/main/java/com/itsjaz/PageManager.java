@@ -63,7 +63,7 @@ public class PageManager {
             org.thymeleaf.context.Context first = new org.thymeleaf.context.Context();
             first.setVariable("pfp", pfp);
             try {
-                first.setVariable("page", new Page(uppercaseFirst(pageName), tempEngine.process(Files.readString(Global.filePath.resolve(pageName + ".html")), pageContent)));
+                first.setVariable("page", new Page(uppercaseFirst(pageName), pageName != "blank" ? tempEngine.process(Files.readString(Global.filePath.resolve(pageName + ".html")), pageContent) : ""));
                 ctx.result(tempEngine.process(Files.readString(Global.filePath.resolve("main.html")), first));
             } catch (IOException ex) {
                 ex.printStackTrace();
@@ -114,6 +114,10 @@ public class PageManager {
     public void getNormalPage(Context ctx, String page) {
         HttpServletRequest request = ctx.req();
         switch (page) {
+            case "blank" -> {
+                if (Global.DEBUG) getPage(ctx, "blank");
+                else getErrorPage(ctx, HttpStatus.NOT_FOUND);
+            }
             case "search" -> {
                 String query = request.getParameter("q");
 
