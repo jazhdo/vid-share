@@ -31,7 +31,8 @@ import jakarta.servlet.http.HttpServletRequest;
 @SuppressWarnings("CallToPrintStackTrace")
 public class Global {
     public static final Path root = Paths.get(""), dbPath = root.resolve(getEnvOrElse("DB_PATH", "database.db")), videoPath = root.resolve(getEnvOrElse("VIDEO_PATH", "videos")), filePath;
-    public static final boolean DEBUG = getEnvOrElse("debug", "false") == "true";
+    public static final boolean DEBUG = true;
+    // getEnvOrElse("DEBUG", "false") == "true";
     public static final byte[] defaultProfilePic;
     public static final Logger log = LoggerFactory.getLogger(Global.class);
     public static final ClassLoader classLoader = Global.class.getClassLoader();
@@ -72,6 +73,7 @@ public class Global {
         defaultProfilePic = tempPFP;
 
         if (DEBUG) {
+            log.info("DEBUG mode on.");
             filePath = root.resolve("src", "main", "resources", "templates");
         } else filePath = null;
     }

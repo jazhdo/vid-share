@@ -56,6 +56,73 @@ header a {
     -moz-user-select: none;
     -webkit-user-select: none;
 }
+header #pancake {
+    display: none;
+}
+header #pancake-menu {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    top: 0px;
+    right: 0px;
+    z-index: 99;
+    background-color: darkgray;
+    align-items: center;
+    border-radius: 43px;
+    border-top-right-radius: 0px;
+    gap: 9px;
+    padding: 78px 21px 21px 21px;
+}
+header #pancake-menu[style="opacity: 0;"] {
+    pointer-events: none;
+}
+header #pancake-menu a {
+    display: none;
+}
+@media (max-width: 900px) {
+    header a {
+        display: none;
+    }
+    header #pancake {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 6.5px 5px;
+        background-color: hsl(0, 0%, 86%);
+        z-index: 100;
+        border-radius: 10px;
+    }
+    header #pancake hr {
+        width: 32px;
+        padding: 3px 4px;
+        margin: 0px;
+        height: 1px;
+        border-radius: 20px;
+        background-color: grey;
+        border: none;
+    }
+    header #pancake-menu a {
+        display: flex;
+        width: 100px;
+        height: 40px;
+    }
+    header #pancake-menu #pancake-search {
+        display: none;
+    }
+}
+@media (max-width: 785px) {
+    header #search {
+        display: none;
+    }
+    header #pancake-menu #pancake-search {
+        display: flex;
+    }
+}
+header #rightmost {
+    display: flex;
+    gap: 15px;
+    align-items: center;
+}
 #search {
     height: 35px;
     width: 400px;
@@ -117,6 +184,10 @@ header a {
     border-radius: 100px;
     overflow: hidden;
     border: solid hsla(0, 0%, 70%) 4px;
+    min-width: 50px;
+    min-height: 50px;
+    max-width: 50px;
+    max-height: 50px;
 }
 #profile:hover {
     cursor: pointer;
@@ -147,21 +218,43 @@ header a {
             <button type="submit">Search</button>
         </form>
         <a href="/make">Make</a>
-        <div id="profile" onclick="window.location.href = '/profile';">
-            <img th:src="|/api/pfp/${pfp}|">
+        <div id="rightmost">
+            <a id="profile" href="/profile">
+                <img th:src="|/api/pfp/${pfp}|">
+            </a>
+            <div id="pancake" onclick="togglePancake();">
+                <hr>
+                <hr>
+                <hr>
+            </div>
+            <div id="pancake-menu" style="opacity: 0;">
+                <a href="/">Home</a>
+                <a href="/make">Make</a>
+                <a id="pancake-search" onclick="openSearchPopup();">Search</a>
+            </div>
         </div>
     </header>
     <div id="main" th:utext="${page.content()}"></div>
     <script>
-const profileElement = document.getElementById("profile");
+const pancakeMenuElement = document.getElementById('pancake-menu');
 
-document.onresize = (ev) => checkSizes();
-
-function checkSizes() {
-    const profileElementRect = profileElement.getBoundingClientRect();
-    if (profileElementRect.width < 50 || profileElementRect.height < 50) {
-        profileElement.style.border = "hsla(50, 100%, 70%, 100%)";
+function togglePancake() {
+    const toggled = pancakeMenuElement.style.opacity === "1";
+    const animation = pancakeMenuElement.animate([
+        {opacity: toggled ? "1" : "0"},
+        {opacity: toggled ? "0" : "1"}
+    ], {
+        duration: 100,
+        fill: "both"
+    });
+    animation.onfinish = () => {
+        animation.commitStyles();
+        animation.cancel();
     }
+}
+window.onresize = () => {
+    console.log(window.innerWidth)
+    if (window.innerWidth > 900 && pancakeMenuElement.style.opacity === "1") pancakeMenuElement.style.opacity = "0";
 }
     </script>
 </body>
