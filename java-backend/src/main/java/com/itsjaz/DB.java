@@ -1,4 +1,4 @@
-package mc.jazhdo;
+package com.itsjaz;
 
 import java.io.IOException;
 import java.net.URI;
@@ -23,8 +23,13 @@ import org.slf4j.Logger;
 @SuppressWarnings("CallToPrintStackTrace")
 public class DB {
     private static final Logger log = Global.log;
-    private static final String CLOUDFLARE_WORKER_API = System.getenv("CLOUDFLARE_WORKER_API");
-    
+    private static final String CLOUDFLARE_WORKER_API = Global.getSafeEnvironmentVar("CLOUDFLARE_WORKER_API");
+    private static final int TRUNCATED_TO = 100;
+
+    private static String truncate(String string, int max) {
+        return string.substring(0, Math.min(string.length(), max));
+    }
+
     // Helper functions to perform queries on the cloudflare d1 database (Documentation at https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/query/)
 
     // PreparedStatement execution
@@ -38,7 +43,7 @@ public class DB {
 
         HttpResponse<String> res = post("db/prepare", BodyPublishers.ofString(body.toString()), BodyHandlers.ofString(), "Content-Type", "application/json");
 
-        log.info("Request returned the following string:\n" + res.body());
+        log.info("Request returned the following string:\n" + truncate(res.body(), TRUNCATED_TO));
         
         return new JSONArray(res.body());
     }
@@ -56,7 +61,7 @@ public class DB {
 
         HttpResponse<String> res = post("db/batch", BodyPublishers.ofString(batch.toString()), BodyHandlers.ofString(), "Content-Type", "application/json");
 
-        log.info("Batch request returned the following string:\n" + res.body());
+        log.info("Batch request returned the following string:\n" + truncate(res.body(), TRUNCATED_TO));
 
         return new JSONArray(res.body());
     }
@@ -71,7 +76,7 @@ public class DB {
 
         String result = res.body();
 
-        log.info("First request returned the following string:\n" + result);
+        log.info("First request returned the following string:\n" + truncate(result, TRUNCATED_TO));
 
         return result == null ? null : new JSONObject(result);
     }
@@ -87,7 +92,7 @@ public class DB {
 
         HttpResponse<String> res = post("db/update", BodyPublishers.ofString(body.toString()), BodyHandlers.ofString(), "Content-Type", "application/json");
 
-        log.info("Request returned the following string:\n" + res.body());
+        log.info("Request returned the following string:\n" + truncate(res.body(), TRUNCATED_TO));
         
         return Integer.parseInt(res.body());
     }
@@ -96,7 +101,7 @@ public class DB {
     public static int executeStatement(String statement) throws SQLException {
         HttpResponse<String> res = post("db/exec", BodyPublishers.ofString(statement), BodyHandlers.ofString());
 
-        log.info("Update request returned the following string:\n" + res.body());
+        log.info("Update request returned the following string:\n" + truncate(res.body(), TRUNCATED_TO));
 
         return Integer.parseInt(res.body());
     }

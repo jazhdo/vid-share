@@ -152,5 +152,17 @@ header a {
         </div>
     </header>
     <div id="main" th:utext="${page.content()}"></div>
+    <script>
+const profileElement = document.getElementById("profile");
+
+document.onresize = (ev) => checkSizes();
+
+function checkSizes() {
+    const profileElementRect = profileElement.getBoundingClientRect();
+    if (profileElementRect.width < 50 || profileElementRect.height < 50) {
+        profileElement.style.border = "hsla(50, 100%, 70%, 100%)";
+    }
+}
+    </script>
 </body>
 </html>

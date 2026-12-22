@@ -1,41 +1,46 @@
-package mc.jazhdo;
+package com.itsjaz;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.MalformedURLException;
+import java.net.URI;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.sql.SQLException;
 import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.thymeleaf.TemplateEngine;
-import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
+
+import com.caoccao.javet.swc4j.Swc4j;
+import com.caoccao.javet.swc4j.enums.Swc4jMediaType;
+import com.caoccao.javet.swc4j.exceptions.Swc4jCoreException;
+import com.caoccao.javet.swc4j.options.Swc4jTranspileOptions;
+import com.itsjaz.DB.SQLStatement;
 
 import io.javalin.http.ContentType;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 import jakarta.servlet.http.HttpServletRequest;
-import mc.jazhdo.DB.SQLStatement;
 
 @SuppressWarnings("CallToPrintStackTrace")
 public class PageManager {
     private final Logger log = Global.log;
-    private final ClassLoaderTemplateResolver resolver;
-    private final TemplateEngine templateEngine = new TemplateEngine();
+    private final TemplateEngine templateEngine;
     private final Global global;
 
-    public PageManager(Global global) {
+    public PageManager(Global global, TemplateEngine templateEngine) {
         this.global = global;
-        resolver = new ClassLoaderTemplateResolver(Global.classLoader);
-        resolver.setPrefix("template/");
-        templateEngine.setTemplateResolver(resolver);
+        this.templateEngine = templateEngine;
     }
 
     // Helper functions
@@ -51,7 +56,19 @@ public class PageManager {
         String uid = Global.getCookieValue("uid", request.getCookies());
         log.info("Request UID: {}", uid);
 
-        ctx.contentType(ContentType.TEXT_HTML).render("main.html", Map.of("pfp", uid != null ? uid : "default", "page", new Page(uppercaseFirst(pageName), templateEngine.process(pageName + ".html", pageContent))));
+        String pfp = uid != null ? uid : "default";
+        ctx.contentType(ContentType.TEXT_HTML);
+        if (Global.DEBUG) {
+            TemplateEngine tempEngine = new TemplateEngine();
+            org.thymeleaf.context.Context first = new org.thymeleaf.context.Context();
+            first.setVariable("pfp", pfp);
+            try {
+                first.setVariable("page", new Page(uppercaseFirst(pageName), tempEngine.process(Files.readString(Global.filePath.resolve(pageName + ".html")), pageContent)));
+                ctx.result(tempEngine.process(Files.readString(Global.filePath.resolve("main.html")), first));
+            } catch (IOException ex) {
+                ex.printStackTrace();
+            }
+        } else ctx.render("main.html", Map.of("pfp", pfp, "page", new Page(uppercaseFirst(pageName), templateEngine.process(pageName + ".html", pageContent))));
     }
     public record Page(String name, String content) {};
     private void getErrorPage(Context ctx, HttpStatus status) {
@@ -191,23 +208,44 @@ public class PageManager {
     public record SearchData(String query, boolean empty) {};
 
     // Resource pages
-    // @PathVariable String page
     public void getJs(Context ctx, String page) {
         getRawFile(ctx, page + ".js", ContentType.TEXT_JS);
     }
     public void getCss(Context ctx, String page) {
         getRawFile(ctx, page + ".css", ContentType.TEXT_CSS);
     }
+    public void getTs(Context ctx, String page) {
+        getRawFile(ctx, page + ".ts", ContentType.TEXT_JS, code -> {
+            try {
+                return (new Swc4j().transpile(code, new Swc4jTranspileOptions().setSpecifier(URI.create("file://" + page + ".ts").toURL()).setMediaType(Swc4jMediaType.TypeScript))).getCode();
+            } catch (Swc4jCoreException | MalformedURLException ex) {
+                ex.printStackTrace();
+                log.error("An error occurred while transpiling typescript2javascript. Error: {}", ex.getMessage());
+                return code;
+            }
+        });
+    }
     private void getRawFile(Context ctx, String fileName, ContentType contentType) {
-        String fileContents = getFileContents(fileName);
-        switch (fileContents) {
-            case "404" -> ctx.status(404).contentType(ContentType.APPLICATION_JSON).result("{\"status\":\"404\",\"message\":\"The wanted file was not found.\"}");
-            case "500" -> ctx.status(500).contentType(ContentType.APPLICATION_JSON).result("{\"status\":\"500\",\"message\":\"There was an problem loading the file.\"}");
-            default -> ctx.status(200).contentType(contentType).result(fileContents);
-        };
+        getRawFile(ctx, fileName, contentType, a -> a);
+    }
+    private void getRawFile(Context ctx, String fileName, ContentType contentType, Function<String, String> handler) {
+        if (Global.DEBUG) {
+            try {
+                ctx.status(200).contentType(contentType).result(handler.apply(Files.readString(Global.filePath.resolve(fileName))));
+            } catch (IOException ex) {
+                ex.printStackTrace();
+            }
+        } else {
+            String fileContents = getFileContents(fileName);
+            switch (fileContents) {
+                case "404" -> ctx.status(404).contentType(ContentType.APPLICATION_JSON).result("{\"status\":\"404\",\"message\":\"The wanted file was not found.\"}");
+                case "500" -> ctx.status(500).contentType(ContentType.APPLICATION_JSON).result("{\"status\":\"500\",\"message\":\"There was an problem loading the file.\"}");
+                default -> ctx.status(200).contentType(contentType).result(handler.apply(fileContents));
+            };
+        }
     }
     private String getFileContents(String fileName) {
-        try (InputStream file = Global.classLoader.getResourceAsStream(fileName)) {
+        try (InputStream file = Global.classLoader.getResourceAsStream("templates/" + fileName)) {
             if (file == null) return "404";
             return new String(file.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {

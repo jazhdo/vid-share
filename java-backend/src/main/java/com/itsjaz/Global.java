@@ -1,4 +1,4 @@
-package mc.jazhdo;
+package com.itsjaz;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -14,10 +14,13 @@ import javax.crypto.SecretKey;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
+import io.javalin.rendering.template.JavalinThymeleaf;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -27,7 +30,8 @@ import jakarta.servlet.http.HttpServletRequest;
 
 @SuppressWarnings("CallToPrintStackTrace")
 public class Global {
-    public static final Path root = Paths.get(""), dbPath = root.resolve(getEnvOrElse("DB_PATH", "database.db")), videoPath = root.resolve(getEnvOrElse("VIDEO_PATH", "videos"));
+    public static final Path root = Paths.get(""), dbPath = root.resolve(getEnvOrElse("DB_PATH", "database.db")), videoPath = root.resolve(getEnvOrElse("VIDEO_PATH", "videos")), filePath;
+    public static final boolean DEBUG = getEnvOrElse("debug", "false") == "true";
     public static final byte[] defaultProfilePic;
     public static final Logger log = LoggerFactory.getLogger(Global.class);
     public static final ClassLoader classLoader = Global.class.getClassLoader();
@@ -66,6 +70,10 @@ public class Global {
             tempPFP = new byte[0];
         }
         defaultProfilePic = tempPFP;
+
+        if (DEBUG) {
+            filePath = root.resolve("src", "main", "resources", "templates");
+        } else filePath = null;
     }
 
     // Startup
@@ -96,14 +104,22 @@ public class Global {
             config.routes.get("/api/pfp/{userid}", ctx -> pfpAPI.getProfilePic(ctx, ctx.pathParam("userid")));
             config.routes.post("/api/pfp/{userid}", ctx -> pfpAPI.setProfilePic(ctx, ctx.pathParam("userid"), ctx.req()));
 
+            // Thymeleaf
+            ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver(Global.classLoader);
+            resolver.setPrefix("templates/");
+            TemplateEngine templateEngine = new TemplateEngine();
+            templateEngine.setTemplateResolver(resolver);
+            config.fileRenderer(new JavalinThymeleaf(templateEngine));
+
             // Web pages
-            PageManager pageManager = new PageManager(this);
+            PageManager pageManager = new PageManager(this, templateEngine);
             config.routes.get("/", ctx -> pageManager.getHome(ctx));
             config.routes.get("/{page}", ctx -> pageManager.getNormalPage(ctx, ctx.pathParam("page")));
 
             // Supplementary pages
             config.routes.get("/js/{page}", ctx -> pageManager.getJs(ctx, ctx.pathParam("page")));
             config.routes.get("/css/{page}", ctx -> pageManager.getCss(ctx, ctx.pathParam("page")));
+            config.routes.get("/ts/{page}", ctx -> pageManager.getTs(ctx, ctx.pathParam("page")));
         });
 
         log.info("Finished setting up web server. Starting web server..");
@@ -139,7 +155,13 @@ public class Global {
         log.info("Finished setting up database. Initialization completed.");
     }
 
-    private String getSafeEnvironmentVar(String name) {
+    /**
+     * Returns the requested env value under that key or stops the process
+     * 
+     * @param name The env key to get
+     * @return The env value or null if this function some how returns after the system has exited
+     */
+    public static String getSafeEnvironmentVar(String name) {
         String env = System.getenv(name);
         if (env == null) {
             log.error("Invalid " + name + " environment variable. Shutting down for safety reasons..");

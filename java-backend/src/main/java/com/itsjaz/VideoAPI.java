@@ -1,4 +1,4 @@
-package mc.jazhdo;
+package com.itsjaz;
 
 import java.io.IOException;
 import java.net.http.HttpRequest.BodyPublishers;
@@ -8,12 +8,13 @@ import java.util.Base64;
 
 import org.json.JSONObject;
 
+import com.itsjaz.DB.SQLStatement;
+
 import io.javalin.http.ContentType;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 import io.javalin.http.UploadedFile;
 import jakarta.servlet.http.HttpServletRequest;
-import mc.jazhdo.DB.SQLStatement;
 
 @SuppressWarnings("CallToPrintStackTrace")
 public class VideoAPI {

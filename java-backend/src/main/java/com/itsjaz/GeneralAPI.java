@@ -1,4 +1,4 @@
-package mc.jazhdo;
+package com.itsjaz;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -11,6 +11,8 @@ import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
+import com.itsjaz.DB.SQLStatement;
+
 import io.javalin.http.ContentType;
 import io.javalin.http.Context;
 import io.javalin.http.Cookie;
@@ -18,10 +20,8 @@ import io.javalin.http.HttpStatus;
 import io.jsonwebtoken.Jwts;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import mc.jazhdo.DB.SQLStatement;
 
 @SuppressWarnings("CallToPrintStackTrace")
-// @RequestMapping("/api")
 public class GeneralAPI {
     private static final Logger log = Global.log;
     private final Global global;
@@ -36,7 +36,6 @@ public class GeneralAPI {
     }
 
     // Auth endpoints
-    // @PostMapping(path = "/login")
     public void verifyLogin(Context ctx, HttpServletRequest request) {
         if (request.getContentType() != ContentType.APPLICATION_JSON.getMimeType()) {
             ctx.status(HttpStatus.BAD_REQUEST);
@@ -67,7 +66,6 @@ public class GeneralAPI {
         }
     }
     public record AuthRequest(String username, String password) {}
-    // @PostMapping(path = "/signup")
     public void createLogin(Context ctx, HttpServletRequest request, HttpServletResponse response) {
         SignupRequest signupRequest = ctx.bodyAsClass(SignupRequest.class);
         try {
@@ -96,13 +94,11 @@ public class GeneralAPI {
         }
     }
     public record SignupRequest(String username, String password) {}
-    // @PostMapping(path = "/logout")
     public void logout(Context ctx, HttpServletRequest request) {
         ctx.status(HttpStatus.OK).header("Clear-Site-Data", "\"cookies\"");
     }
 
     // Set Bio & Display Name endpoints
-    // @PostMapping(path = "/bio-display/{userid}")
     public void setBioAndDisplay(Context ctx, String userid, HttpServletRequest request) {
         if (global.checkAuth(request, userid)) {
             try {

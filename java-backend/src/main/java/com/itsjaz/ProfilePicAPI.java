@@ -1,4 +1,4 @@
-package mc.jazhdo;
+package com.itsjaz;
 
 import java.io.IOException;
 import java.net.http.HttpRequest.BodyPublishers;
