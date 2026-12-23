@@ -7,7 +7,9 @@ import java.io.IOException;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.sql.SQLException;
+import java.util.HexFormat;
 
+import org.bytedeco.ffmpeg.global.avcodec;
 import org.bytedeco.javacv.FFmpegFrameFilter;
 import org.bytedeco.javacv.FFmpegFrameGrabber;
 import org.bytedeco.javacv.FFmpegFrameRecorder;
@@ -54,26 +56,47 @@ public class VideoAPI {
                 return;
             }
 
-            // Convert video to 4:3 800x600 (omg this took so much research (no AI though but I didn't figure out how to get mp4 so back to custom formats again))
+            // Convert video to 4:3 800x600 (omg this took so much research (no AI code though but I didn't figure out how to get mp4 so back to custom formats again))
             ByteArrayOutputStream output = new ByteArrayOutputStream();
-            try (
-                // They all have .close(), to prevent a memory leak
-                FFmpegFrameGrabber grabber = new FFmpegFrameGrabber(new ByteArrayInputStream(file.content().readAllBytes()));
-                FFmpegFrameFilter filter = new FFmpegFrameFilter("scale=600:800:force_original_aspect_ratio=decrease,pad=600:800:-1:-1:color=black", grabber.getImageWidth(), grabber.getImageHeight());
-                FFmpegFrameRecorder recorder = new FFmpegFrameRecorder(output, 600, 800);
-            ) {
-                // I think this is needed
+            try (FFmpegFrameGrabber grabber = new FFmpegFrameGrabber(new ByteArrayInputStream(file.content().readAllBytes()))) {
                 grabber.start();
+                FFmpegFrameFilter filter = new FFmpegFrameFilter("scale=600:800:force_original_aspect_ratio=decrease,pad=600:800:-1:-1:color=black", grabber.getImageWidth(), grabber.getImageHeight());
+                FFmpegFrameRecorder recorder = new FFmpegFrameRecorder(output, 600, 800, grabber.getAudioChannels());
+
+                // Filter setup
+                filter.setPixelFormat(grabber.getPixelFormat());
                 filter.start();
+
+                // Video setup
+                recorder.setFormat("mp4");
+                recorder.setFrameRate(grabber.getFrameRate());
+                recorder.setAudioBitrate(grabber.getAudioBitrate());
+                recorder.setVideoBitrate(grabber.getVideoBitrate());
+                recorder.setOption("movflags", "frag_keyframe+empty_moov+default_base_moof");
+
+                // Setup audio
+                boolean hasAudio = grabber.getAudioChannels() > 0;
+                if (hasAudio) {
+                    recorder.setAudioCodec(avcodec.AV_CODEC_ID_AAC);
+                    recorder.setSampleRate(grabber.getSampleRate());
+                }
                 recorder.start();
 
                 // Get all the frames
                 Frame current;
                 while ((current = grabber.grab()) != null) {
-                    // Push it in and then pull it out
-                    filter.push(current);
-                    recorder.record(filter.pull());
+                    // Video and audio are sent separately
+                    if (current.image != null) {
+                        filter.push(current);
+                        // Record each pull because it can pull more than one frame
+                        Frame pulled;
+                        while ((pulled = filter.pull()) != null) recorder.record(pulled);
+                    } else if (current.samples != null && hasAudio) recorder.record(current);
+                    
                 }
+
+                recorder.close();
+                filter.close();
             } catch (IOException ex) {
                 ex.printStackTrace();
                 return;
@@ -90,9 +113,9 @@ public class VideoAPI {
             }
 
             // Convert thumbnail to 800:600 webp
-            byte[] resizedThumbnail;
+            String resizedThumbnail;
             try {
-                resizedThumbnail = ImmutableImage.loader().fromStream(thumbnail.content()).fit(600, 800, Color.BLACK).bytes(WebpWriter.MAX_LOSSLESS_COMPRESSION);
+                resizedThumbnail = HexFormat.of().formatHex(ImmutableImage.loader().fromStream(thumbnail.content()).fit(600, 800, Color.BLACK).bytes(WebpWriter.MAX_LOSSLESS_COMPRESSION));
             } catch (IOException ex) {
                 ex.printStackTrace();
                 return;
@@ -101,7 +124,7 @@ public class VideoAPI {
             // Update database
             try {
                 JSONArray updated = DB.execute(new SQLStatement(
-                    "INSERT INTO videos (id, uid, thumbnail, title, description, views, likes, comments, shares) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO videos (id, uid, thumbnail, title, description, views, likes, comments, shares) VALUES (?, ?, unhex(?), ?, ?, ?, ?, ?, ?)",
                     id, Global.getCookieValue("uid", request.getCookies()), resizedThumbnail, title, description, 0, 0, 0, 0
                 ), new SQLStatement("INSERT INTO videos_search (rowid, title, description) VALUES (last_insert_rowid(), ?, ?)", title, description));
                 if (updated.getJSONObject(0).getJSONObject("meta").getInt("changes") != 0) ctx.status(HttpStatus.OK);

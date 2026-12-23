@@ -35,9 +35,10 @@ h1 {
 <h1>Home</h1>
 <div id="videos">
     <div class="video" th:each="video : ${videos}" th:object="${video}">
-        <a class="thumbnail" th:href="*{link}">
-            <img th:src="|*{thumbnail}|" alt="Click to view video"></img>
+        <a class="thumbnail" th:href="|/watch?v=*{id}|">
+            <img th:src="|data:image/webp;base64,*{thumbnail}|" alt="Click to view video"></img>
         </a>
+        <!-- String id, String uid, String thumbnail, String title, String description, long timestamp, String displayname, String username, String content_type -->
         <div class="lower">
             <h2 class="title" th:text="*{title}"></h2>
             <p class="description" th:text="*{description}">Description here</p>
@@ -45,7 +46,7 @@ h1 {
                 <img th:src="|/api/pfp/*{uid}|">
                 <p th:text="|@*{displayname}|"></p>
             </a>
-            <p class="date" th:text="*{date}"></p>
+            <p class="date" th:text="|Uploaded *{timestamp}|"></p>
         </div>
     </div>
 </div>

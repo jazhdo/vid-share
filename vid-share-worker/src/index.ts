@@ -137,10 +137,39 @@ const paths: Record<string, unknown> = {
 
             return new Response(await file.arrayBuffer());
         } else if (request.method === "QUERY") {
-// "CREATE TABLE IF NOT EXISTS videos (id TEXT NOT NULL UNIQUE, uid TEXT NOT NULL, thumbnail BLOB NOT NULL, title TEXT NOT NULL COLLATE NOCASE, description TEXT NOT NULL COLLATE NOCASE, views INTEGER NOT NULL, likes INTEGER NOT NULL, comments INTEGER NOT NULL, shares INTEGER NOT NULL, content_type STRING NOT NULL COLLATE NOCASE, timestamp INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)), PRIMARY KEY(id))"
+            // id TEXT, uid TEXT, thumbnail BLOB, title TEXT, description TEXT, views INTEGER, likes INTEGER, comments INTEGER, shares INTEGER, timestamp INTEGER
+            // type Video = {
+            //     id: string,
+            //     uid: string,
+            //     thumbnail: number[],
+            //     title: string,
+            //     description: string,
+            //     views: number,
+            //     likes: number,
+            //     comments: number,
+            //     shares: number,
+            //     timestamp: number
+            // }
+            // type VideoOutput = {
+            //     id: string,
+            //     uid: string,
+            //     thumbnail: string,
+            //     title: string,
+            //     description: string,
+            //     views: number,
+            //     likes: number,
+            //     comments: number,
+            //     shares: number,
+            //     timestamp: number
+            // }
             const statement = await request.json<SQLStatement>();
-            const results = (await env.prod.prepare(statement.sql).bind(...statement.params).run());
-            // TODO: Custom video query endpoint, stopped for devlog
+            const finalResults: Object[] = [];
+            (await env.prod.prepare(statement.sql).bind(...statement.params).run()).results.forEach(video => {
+                video.thumbnail = (new Uint8Array(video.thumbnail as number[])).toBase64();
+                finalResults.push(video);
+            });
+            console.log(JSON.stringify(finalResults));
+            return new Response(JSON.stringify(finalResults));
         } else return new Response(null, {
             status: 405,
             headers: {

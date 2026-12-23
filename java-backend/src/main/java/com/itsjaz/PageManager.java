@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 import java.text.DateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -30,12 +31,15 @@ import com.itsjaz.DB.SQLStatement;
 import io.javalin.http.ContentType;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
+import io.javalin.json.JavalinJackson;
+import io.javalin.json.JsonMapper;
 import jakarta.servlet.http.HttpServletRequest;
 
 @SuppressWarnings("CallToPrintStackTrace")
 public class PageManager {
     private final Logger log = Global.log;
     private final Global global;
+    private final JsonMapper mapper = new JavalinJackson();
 
     public PageManager(Global global) {
         this.global = global;
@@ -75,29 +79,27 @@ public class PageManager {
         };
         getPage(ctx, "error", Map.of("header", header));
     }
-    private String formatTimestamp(long timestamp) {
+    private static String formatTimestamp(long timestamp) {
         return DateFormat.getDateInstance(DateFormat.SHORT).format(new Date(timestamp));
     }
 
     // Homepage
+    public record HomepageVideo(String id, String uid, String thumbnail, String title, String description, String timestamp, String displayname, String username) {}
+    private record HomepageVideoOutput(String id, String uid, String thumbnail, String title, String description, long timestamp, String displayname, String username) {
+        public HomepageVideo toHomepageVideo() {
+            return new HomepageVideo(id, uid, thumbnail, title, description, PageManager.formatTimestamp(timestamp), displayname, username);
+        }
+    }
     public void getHome(Context ctx) {
         try {
-            JSONArray results = DB.execute("SELECT v.id, v.thumbnail, v.title, v.description, v.timestamp, u.id AS uid, u.displayname, u.username FROM videos v JOIN users u ON v.uid = u.id ORDER BY v.rowid DESC LIMIT 50");
-            List<HomepageVideo> videos = new ArrayList<>();
-            for (int i = 0; i < results.length(); i++) {
-                JSONObject result = results.getJSONObject(i);
-                videos.add(new HomepageVideo(
-                    "/watch?v=" + result.getString("id"), result.getJSONArray("thumbnail"), result.getString("title"), result.getString("description"),
-                    "Uploaded " + formatTimestamp(result.getLong("timestamp")), result.getString("uid"), result.getString("displayname"), result.getString("username")
-                ));
-            }
-            getPage(ctx, "home", Map.of("videos", videos));
+            getPage(ctx, "home", Map.of("videos", Arrays.stream((HomepageVideoOutput[]) mapper.fromJsonString(DB.query("vid", BodyPublishers.ofString(
+                "{\"sql\":\"SELECT v.id, v.thumbnail, v.title, v.description, v.timestamp, u.id AS uid, u.displayname, u.username FROM videos v JOIN users u ON v.uid = u.id ORDER BY v.rowid DESC LIMIT 50\",\"params\":[]}"
+            ), BodyHandlers.ofString()).body(), HomepageVideoOutput[].class)).map(a -> a.toHomepageVideo()).toArray(HomepageVideo[]::new)));
         } catch (SQLException ex) {
             ex.printStackTrace();
             getErrorPage(ctx, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
-    public record HomepageVideo(String link, String thumbnail, String title, String description, String date, String uid, String displayname, String username) {}
 
     // All other pages
     public void getNormalPage(Context ctx, String page) {
