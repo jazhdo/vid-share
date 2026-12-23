@@ -6,6 +6,8 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.sql.SQLException;
 import java.util.Base64;
 
+import org.json.JSONArray;
+
 import com.itsjaz.DB.SQLStatement;
 
 import io.javalin.http.ContentType;
@@ -65,11 +67,11 @@ public class VideoAPI {
 
             // Update database
             try {
-                int updated = DB.executeUpdate(new SQLStatement(
+                JSONArray updated = DB.execute(new SQLStatement(
                     "INSERT INTO videos (id, uid, thumbnail, title, description, views, likes, comments, shares) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     id, Global.getCookieValue("uid", request.getCookies()), thumbnailString, title, description, 0, 0, 0, 0
-                ));
-                if (updated != 0) ctx.status(HttpStatus.OK);
+                ), new SQLStatement("INSERT INTO videos_search (rowid, title, description) VALUES (last_insert_rowid(), ?, ?)", title, description));
+                if (updated.getJSONObject(0).getJSONObject("meta").getInt("changes") != 0) ctx.status(HttpStatus.OK);
             } catch (SQLException ex) {
                 ex.printStackTrace();
             }

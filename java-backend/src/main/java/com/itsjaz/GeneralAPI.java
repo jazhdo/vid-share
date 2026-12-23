@@ -55,8 +55,6 @@ public class GeneralAPI {
                 
                 ctx.status(HttpStatus.OK);
             } else ctx.status(HttpStatus.UNAUTHORIZED);
-        } catch (BadRequestResponse ex) {
-            ctx.status(HttpStatus.NOT_FOUND);
         } catch (SQLException ex) {
             ex.printStackTrace();
             log.warn("Checking the login for user with username {} and password {} failed. Error: {}", new Object[]{authRequest.username(), authRequest.password(), ex.getMessage()});
@@ -87,7 +85,7 @@ public class GeneralAPI {
 
                 ctx.status(HttpStatus.OK);
             }
-        } catch (SQLException | BadRequestResponse ex) {
+        } catch (SQLException ex) {
             ex.printStackTrace();
             ctx.status(HttpStatus.INTERNAL_SERVER_ERROR);
         }
@@ -105,27 +103,23 @@ public class GeneralAPI {
         if (global.checkAuth(request, userid)) {
             try {
                 BioAndDisplay bioAndDisplay = ctx.bodyAsClass(BioAndDisplay.class);
-                int affected = DB.executeUpdate(new SQLStatement("UPDATE users SET bio = ?, displayname = ? WHERE id = ?", bioAndDisplay.bio(), bioAndDisplay.display(), userid));
-                if (affected == 0) ctx.status(HttpStatus.INTERNAL_SERVER_ERROR);
+                if (DB.executeUpdate(new SQLStatement("UPDATE users SET bio = ?, displayname = ? WHERE id = ?", bioAndDisplay.bio(), bioAndDisplay.display(), userid)) == 0) ctx.status(HttpStatus.INTERNAL_SERVER_ERROR);
                 else ctx.status(HttpStatus.OK);
-            } catch (SQLException | BadRequestResponse ex) {
+            } catch (SQLException ex) {
                 ex.printStackTrace();
                 ctx.status(HttpStatus.INTERNAL_SERVER_ERROR);
             }
         } else ctx.status(HttpStatus.UNAUTHORIZED);
     }
 
-    // // View endpoint
+    // View endpoint
     // @PostMapping(path = "/api/views/{video}")
-
-    // Likes endpoints
-    // @PostMapping(path = "/api/likes/{video}")
-    public void setLike(Context ctx, String video, HttpServletRequest request) {
+    public void postView(Context ctx, String video, HttpServletRequest request) {
         if (global.checkAuth(request)) {
             try {
                 DB.execute(
                     new SQLStatement("INSERT INTO views (uid, video) VALUES (?, ?)", ctx.cookie("uid"), video),
-                    new SQLStatement("UPDATE videos SET views = (SELECT COUNT(DISTINCT uid) FROM views WHERE video = videos.id) WHERE id = ?", video, video)
+                    new SQLStatement("UPDATE videos SET views = (SELECT COUNT(DISTINCT uid) FROM views WHERE video = videos.id) WHERE id = ?", video)
                 );
             } catch (SQLException ex) {
                 ex.printStackTrace();
@@ -135,6 +129,44 @@ public class GeneralAPI {
         } else ctx.status(HttpStatus.UNAUTHORIZED);
     }
 
-    // // Shares endpoints
+    // Likes endpoint
+    // @PostMapping(path = "/api/likes/{video}")
+    public void postLike(Context ctx, String video, HttpServletRequest request) {
+        if (global.checkAuth(request)) {
+            boolean liked = Boolean.parseBoolean(ctx.body().trim());
+            try {
+                if (liked) {
+                    DB.execute(
+                        new SQLStatement("INSERT INTO likes (uid, video) VALUES (?, ?) ON CONFLICT(uid, video) DO UPDATE SET last_liked = excluded.last_liked", ctx.cookie("uid"), video),
+                        new SQLStatement("UPDATE videos SET likes = (SELECT COUNT(*) FROM likes WHERE video = videos.id) WHERE id = ?", video)
+                    );
+                } else {
+                    DB.execute(
+                        new SQLStatement("DELETE FROM likes WHERE uid = ? AND video = ?", ctx.cookie("uid"), video),
+                        new SQLStatement("UPDATE videos SET likes = likes - changes() WHERE id = ?", video)
+                    );
+                }
+            } catch (SQLException ex) {
+                ex.printStackTrace();
+            }
+        } else ctx.status(HttpStatus.UNAUTHORIZED);
+    }
 
+    // Shares endpoint
+    // /api/share/
+    public void postShare(Context ctx, String video, HttpServletRequest request) {
+        if (global.checkAuth(request)) {
+            
+        } else ctx.status(HttpStatus.UNAUTHORIZED);
+    }
+
+    // Shared endpoint (referral type stuff)
+    // /api/shared
+    public void postShared(Context ctx, String video, HttpServletRequest request) {
+        if (global.checkAuth(request)) {
+
+        } else ctx.status(HttpStatus.UNAUTHORIZED);
+    }
+
+    // Comments
 }

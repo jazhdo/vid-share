@@ -17,6 +17,7 @@ import java.util.Arrays;
 import java.util.function.Function;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 
@@ -63,7 +64,11 @@ public class DB {
 
         log.info("Batch request returned the following string:\n" + truncate(res.body(), TRUNCATED_TO));
 
-        return new JSONArray(res.body());
+        try {
+            return new JSONArray(res.body());
+        } catch (JSONException ex) {
+            throw new SQLException(ex);
+        }
     }
     
     // PrepareStatement execution but only for the first elemente

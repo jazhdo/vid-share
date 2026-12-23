@@ -129,7 +129,7 @@ public class Global {
         });
 
         log.info("Finished setting up web server. Starting web server..");
-        app.start("0.0.0.0", 8080);
+        app.start("0.0.0.0", Integer.parseInt(getSafeEnvironmentVar("PORT")));
         log.info("Finished starting web server. Setting up database..");
 
         // Database tables
@@ -142,14 +142,15 @@ public class Global {
                 // Video tables
                 "CREATE TABLE IF NOT EXISTS videos (id TEXT NOT NULL UNIQUE, uid TEXT NOT NULL, thumbnail TEXT NOT NULL, title TEXT NOT NULL COLLATE NOCASE, description TEXT NOT NULL COLLATE NOCASE, views INTEGER NOT NULL, likes INTEGER NOT NULL, comments INTEGER NOT NULL, shares INTEGER NOT NULL, timestamp INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)), PRIMARY KEY(id))",
                 "CREATE TABLE IF NOT EXISTS views (uid TEXT NOT NULL, video TEXT NOT NULL COLLATE NOCASE, timestamp INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)))",
-                "CREATE TABLE IF NOT EXISTS likes (uid TEXT NOT NULL, video TEXT NOT NULL COLLATE NOCASE, timestamp INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)))",
-                "CREATE TABLE IF NOT EXISTS comments (id TEXT NOT NULL UNIQUE, uid TEXT NOT NULL, likes INTEGER NOT NULL, video TEXT NOT NULL COLLATE NOCASE, parent TEXT COLLATE NOCASE, timestamp INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)), PRIMARY KEY(id))",
+                "CREATE TABLE IF NOT EXISTS likes (uid TEXT NOT NULL, video TEXT NOT NULL COLLATE NOCASE, first_liked INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)), last_liked INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)), UNIQUE (uid, video))",
                 "CREATE TABLE IF NOT EXISTS shares (uid TEXT NOT NULL, video TEXT NOT NULL COLLATE NOCASE, timestamp INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)))",
+                "CREATE TABLE IF NOT EXISTS shared (uid TEXT NOT NULL, video TEXT NOT NULL COLLATE NOCASE, sender TEXT NOT NULL, timestamp INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)))",
+                "CREATE TABLE IF NOT EXISTS comments (id TEXT NOT NULL UNIQUE, uid TEXT NOT NULL, likes INTEGER NOT NULL, video TEXT NOT NULL COLLATE NOCASE, parent TEXT COLLATE NOCASE, timestamp INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)), PRIMARY KEY(id))",
 
                 // Search
                 "CREATE VIRTUAL TABLE IF NOT EXISTS videos_search USING fts5(title, description, tokenize='porter unicode61')",
                 "DELETE FROM videos_search",
-                "INSERT INTO videos_search(rowid, title, description) SELECT rowid, title, description FROM videos"
+                "INSERT INTO videos_search (rowid, title, description) SELECT rowid, title, description FROM videos"
             );
         } catch (SQLException ex) {
             ex.printStackTrace();
