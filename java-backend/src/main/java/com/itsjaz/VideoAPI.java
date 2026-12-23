@@ -1,14 +1,22 @@
 package com.itsjaz;
 
+import java.awt.Color;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.sql.SQLException;
-import java.util.Base64;
 
+import org.bytedeco.javacv.FFmpegFrameFilter;
+import org.bytedeco.javacv.FFmpegFrameGrabber;
+import org.bytedeco.javacv.FFmpegFrameRecorder;
+import org.bytedeco.javacv.Frame;
 import org.json.JSONArray;
 
 import com.itsjaz.DB.SQLStatement;
+import com.sksamuel.scrimage.ImmutableImage;
+import com.sksamuel.scrimage.webp.WebpWriter;
 
 import io.javalin.http.ContentType;
 import io.javalin.http.Context;
@@ -46,20 +54,45 @@ public class VideoAPI {
                 return;
             }
 
-            // Copy video into place
-            String id = Global.newID();
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).contentType(ContentType.TEXT_PLAIN).result(id);
-            try {
-                DB.post("vid", BodyPublishers.ofByteArray(file.content().readAllBytes()), BodyHandlers.ofString(), "Content-Type", file.contentType(), "File-Id", id);
-            } catch (SQLException | IOException ex) {
+            // Convert video to 4:3 800x600 (omg this took so much research (no AI though but I didn't figure out how to get mp4 so back to custom formats again))
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            try (
+                // They all have .close(), to prevent a memory leak
+                FFmpegFrameGrabber grabber = new FFmpegFrameGrabber(new ByteArrayInputStream(file.content().readAllBytes()));
+                FFmpegFrameFilter filter = new FFmpegFrameFilter("scale=600:800:force_original_aspect_ratio=decrease,pad=600:800:-1:-1:color=black", grabber.getImageWidth(), grabber.getImageHeight());
+                FFmpegFrameRecorder recorder = new FFmpegFrameRecorder(output, 600, 800);
+            ) {
+                // I think this is needed
+                grabber.start();
+                filter.start();
+                recorder.start();
+
+                // Get all the frames
+                Frame current;
+                while ((current = grabber.grab()) != null) {
+                    // Push it in and then pull it out
+                    filter.push(current);
+                    recorder.record(filter.pull());
+                }
+            } catch (IOException ex) {
                 ex.printStackTrace();
                 return;
             }
 
-            // Get thumbnail
-            String thumbnailString;
+            // Copy video into place
+            String id = Global.newID();
+            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).contentType(ContentType.TEXT_PLAIN).result(id);
             try {
-                thumbnailString = "data:" + thumbnail.contentType() + ";base64," + Base64.getEncoder().encodeToString(thumbnail.content().readAllBytes());
+                DB.post("vid", BodyPublishers.ofByteArray(output.toByteArray()), BodyHandlers.ofString(), "Content-Type", file.contentType(), "File-Id", id);
+            } catch (SQLException ex) {
+                ex.printStackTrace();
+                return;
+            }
+
+            // Convert thumbnail to 800:600 webp
+            byte[] resizedThumbnail;
+            try {
+                resizedThumbnail = ImmutableImage.loader().fromStream(thumbnail.content()).fit(600, 800, Color.BLACK).bytes(WebpWriter.MAX_LOSSLESS_COMPRESSION);
             } catch (IOException ex) {
                 ex.printStackTrace();
                 return;
@@ -69,7 +102,7 @@ public class VideoAPI {
             try {
                 JSONArray updated = DB.execute(new SQLStatement(
                     "INSERT INTO videos (id, uid, thumbnail, title, description, views, likes, comments, shares) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    id, Global.getCookieValue("uid", request.getCookies()), thumbnailString, title, description, 0, 0, 0, 0
+                    id, Global.getCookieValue("uid", request.getCookies()), resizedThumbnail, title, description, 0, 0, 0, 0
                 ), new SQLStatement("INSERT INTO videos_search (rowid, title, description) VALUES (last_insert_rowid(), ?, ?)", title, description));
                 if (updated.getJSONObject(0).getJSONObject("meta").getInt("changes") != 0) ctx.status(HttpStatus.OK);
             } catch (SQLException ex) {

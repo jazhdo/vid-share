@@ -116,7 +116,7 @@ const paths: Record<string, unknown> = {
             if (contentType === null || fileName === null || body === null) return res(400);
 
             try {
-                const result = await env.vid.put(fileName, body, {
+                await env.vid.put(fileName, body, {
                     httpMetadata: {
                         contentType: contentType
                     }
@@ -136,10 +136,15 @@ const paths: Record<string, unknown> = {
             if (file === null) return res(404);
 
             return new Response(await file.arrayBuffer());
+        } else if (request.method === "QUERY") {
+// "CREATE TABLE IF NOT EXISTS videos (id TEXT NOT NULL UNIQUE, uid TEXT NOT NULL, thumbnail BLOB NOT NULL, title TEXT NOT NULL COLLATE NOCASE, description TEXT NOT NULL COLLATE NOCASE, views INTEGER NOT NULL, likes INTEGER NOT NULL, comments INTEGER NOT NULL, shares INTEGER NOT NULL, content_type STRING NOT NULL COLLATE NOCASE, timestamp INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)), PRIMARY KEY(id))"
+            const statement = await request.json<SQLStatement>();
+            const results = (await env.prod.prepare(statement.sql).bind(...statement.params).run());
+            // TODO: Custom video query endpoint, stopped for devlog
         } else return new Response(null, {
             status: 405,
             headers: {
-                "Allow": "GET, POST"
+                "Allow": "GET, POST, QUERY"
             }
         });
     }

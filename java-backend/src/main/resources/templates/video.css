@@ -1,7 +1,9 @@
 .thumbnail {
     width: 480px;
     height: 360px;
-    flex-shrink: 0;
+    display: flex;
+    background-color: black;
+    border-radius: 20px;
 }
 .thumbnail:hover {
     cursor: pointer;

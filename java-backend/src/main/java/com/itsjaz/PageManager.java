@@ -87,7 +87,7 @@ public class PageManager {
             for (int i = 0; i < results.length(); i++) {
                 JSONObject result = results.getJSONObject(i);
                 videos.add(new HomepageVideo(
-                    "/watch?v=" + result.getString("id"), result.getString("thumbnail"), result.getString("title"), result.getString("description"),
+                    "/watch?v=" + result.getString("id"), result.getJSONArray("thumbnail"), result.getString("title"), result.getString("description"),
                     "Uploaded " + formatTimestamp(result.getLong("timestamp")), result.getString("uid"), result.getString("displayname"), result.getString("username")
                 ));
             }

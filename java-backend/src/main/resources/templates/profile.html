@@ -239,8 +239,9 @@ h2 {
     </div>
 </div>
 <script>
-const PFPElement = document.getElementById("pfp"), PFPImgElement = PFPElement.querySelector("img"), uploadPFPBackgroundElement = document.getElementById("upload-pfp-background"),
-uploadPFPElement = document.getElementById("upload-pfp"), /** @type {HTMLInputElement} */ uploadPFPInputElement = document.querySelector("#upload-pfp label input");
+const /** @type {HTMLImageElement} */ profileImageElement = document.querySelector("#profile img"), /** @type {HTMLDivElement} */ PFPElement = document.getElementById("pfp"),
+/** @type {HTMLImageElement} */ PFPImgElement = PFPElement.querySelector("img"), /** @type {HTMLDivElement} */ uploadPFPBackgroundElement = document.getElementById("upload-pfp-background"),
+/** @type {HTMLDivElement} */ uploadPFPElement = document.getElementById("upload-pfp"), /** @type {HTMLInputElement} */ uploadPFPInputElement = document.querySelector("#upload-pfp label input");
 
 PFPElement.onclick = () => uploadPFPBackgroundElement.style.display = "flex";
 uploadPFPBackgroundElement.onclick = () => uploadPFPBackgroundElement.style.display = "none";
@@ -248,12 +249,12 @@ uploadPFPElement.onclick = (event) => event.stopPropagation();
 uploadPFPInputElement.onchange = async () => {
     uploadPFPBackgroundElement.style.display = "none";
     console.log("Uploading PFP: " + uploadPFPInputElement.value.substring(12));
-    const file = uploadPFPInputElement.files[0], bytes = await file.bytes();
-    PFPImgElement.setAttribute("src", "data:" + file.type + ";base64," + bytes.toBase64());
+    const /** @type {File} */ file = uploadPFPInputElement.files[0], /** @type {Uint8Array<ArrayBuffer>} */ bytes = await file.bytes();
+    profileImageElement.src = PFPImgElement.src = "data:" + file.type + ";base64," + bytes.toBase64();
     await fetch("/api/pfp/" + PFPElement.getAttribute("data-uid"), {
         method: "POST",
         headers: {
-            "Content-Type": "image/" + uploadPFPInputElement.files
+            "Content-Type": file.type
         },
         body: bytes
     });
@@ -299,10 +300,10 @@ async function save() {
     }
 }
 
-async function logout() {
-    await fetch("/api/logout", {
+function logout() {
+    fetch("/api/logout", {
         method: "POST"
-    });
-    window.location.href = "/";
+    })
+    .then(res => window.location.href = "/");
 }
 </script>
