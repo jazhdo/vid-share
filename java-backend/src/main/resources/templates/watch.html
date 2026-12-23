@@ -45,6 +45,9 @@
 #time {
     display: flex;
     margin: 0px;
+    font-family: monospace;
+    font-size: 16px;
+    font-weight: 400;
 }
 #volume {
     writing-mode: vertical-lr;
@@ -53,7 +56,7 @@
 }
 </style>
 <div id="video-view">
-    <video id="video" th:src="|/api/video/show/${id}|" type="video/mp4" autoplay></video>
+    <video id="video" th:src="|/api/video/show/${id}|" type="video/mp4"></video>
     <div id="controls">
         <button id="play" onclick="play();">
             <!-- SVG icons sourced from https://www.svgrepo.com/collection/minimal-ui-icons/27 -->
@@ -80,8 +83,8 @@
                 </g>
             </svg>
         </button>
-        <input id="pos" type="range">
-        <p id="time">10:00 / 10:00</p>
+        <input id="pos" type="range" min="0" max="100" step="any">
+        <p id="time">00:00 / 00:00</p>
         <div id="volume">
             <button onclick="openVolume();">🔇</button>
             <input type="range" style="display: none;">
@@ -89,13 +92,70 @@
     </div>
 </div>
 <script>
+// The pause/play button
 const /** @type {HTMLVideoElement} */ videoElement = document.getElementById("video");
 function play() {
     if (videoElement.paused) videoElement.play();
     else videoElement.pause();
 }
-videoElement.addEventListener("click", play);
 
+// Sets up the video slider and current time label
+const /** @type {HTMLInputElement} */ sliderElement = document.getElementById("pos"), /** @type {HTMLParagraphElement} */ timeElement = document.getElementById("time")
+let lastTime = 0, formattedDuration = null;
+sliderElement.value = 0;
+videoElement.addEventListener("click", play);
+videoElement.onloadedmetadata = () => {
+    if (formattedDuration === null) formattedDuration = formatTimestamp(videoElement.duration);
+    timeElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
+}
+videoElement.onpause = () => {
+    timeElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
+    sliderElement.value = (videoElement.currentTime * 100) / videoElement.duration;
+}
+
+// Manual changing of the time
+let changing = false;
+sliderElement.onpointerdown = () => {
+    changing = true;
+}
+sliderElement.oninput = () => {
+    changing = true;
+    timeElement.textContent = formatTimestamp((sliderElement.value * videoElement.duration) / 100) + " / " + formattedDuration;
+}
+sliderElement.onchange = () => {
+    if (changing) {
+        videoElement.currentTime = (sliderElement.value * videoElement.duration) / 100;
+        changing = false;
+    }
+}
+
+// Changes the video's time every frame so it looks smooth
+function animationFrame() {
+    if (!videoElement.paused && !changing) {
+        if (lastTime != videoElement.currentTime) {
+            if (formattedDuration === null) formattedDuration = formatTimestamp(videoElement.duration);
+            timeElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
+            lastTime = videoElement.currentTime;
+        }
+        sliderElement.value = (videoElement.currentTime * 100) / videoElement.duration;
+    }
+
+    // Repeat, never stop
+    window.requestAnimationFrame(animationFrame);
+}
+window.requestAnimationFrame(animationFrame);
+
+/**
+ * Formats a timestamp given in seconds
+ * 
+ * @param {number} seconds The time to format in seconds
+ * @returns {string} The formatted time string
+*/
+function formatTimestamp(seconds) {
+    return Math.floor(seconds / 60).toString() + ":" + Math.floor(seconds % 60).toString().padStart(2, "0");
+}
+
+// Controls the volume slider
 const /** @type {HTMLButtonElement} */ volumeDisplayElement = document.querySelector("#volume button"), /** @type {HTMLInputElement} */ volumeInputElement = document.querySelector("#volume input"), volumePreset = Number.parseInt(localStorage.getItem("volume")) || 50;
 volumeDisplayElement.innerText = volumePreset === 0 ? "🔇" : "🔈";
 videoElement.volume = volumePreset / 100;
@@ -108,5 +168,12 @@ volumeInputElement.oninput = () => {
     volumeDisplayElement.innerText = newVolume === 0 ? "🔇" : "🔈";
     videoElement.volume = Math.min(100, Math.max(0, newVolume)) / 100;
     localStorage.setItem("volume", newVolume.toString());
+}
+
+// Handles pausing on leave
+document.onvisibilitychange = () => {
+    if (document.hidden) {
+        videoElement.pause();
+    }
 }
 </script>
