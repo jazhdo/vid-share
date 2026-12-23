@@ -78,7 +78,7 @@ public class DB {
 
         log.info("First request returned the following string:\n" + truncate(result, TRUNCATED_TO));
 
-        return result == null ? null : new JSONObject(result);
+        return result == null || result.length() == 0 ? null : new JSONObject(result);
     }
 
     // Updates

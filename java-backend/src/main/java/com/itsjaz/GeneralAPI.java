@@ -1,12 +1,9 @@
 package com.itsjaz;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.Date;
 
-import org.json.JSONException;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -47,7 +44,7 @@ public class GeneralAPI {
             JSONObject result = DB.execute(new SQLStatement("SELECT id, password FROM users WHERE username = ?", authRequest.username())).getJSONObject(0);
             String id = result.getString("id");
             if (encoder.matches(authRequest.password(), result.getString("password"))) {
-                Cookie tokenCookie = new Cookie("token", Jwts.builder().subject(id).issuedAt(new Date()).expiration(Date.from(new Date().toInstant().plus(Duration.ofHours(24)))).signWith(global.jwtKey).compact());
+                Cookie tokenCookie = new Cookie("token", Jwts.builder().subject(id).issuedAt(new Date()).expiration(Date.from(new Date().toInstant().plus(Duration.ofHours(24)))).signWith(Global.jwtKey).compact());
                 tokenCookie.setHttpOnly(true);
                 tokenCookie.setPath("/");
                 ctx.cookie(tokenCookie);
@@ -78,7 +75,7 @@ public class GeneralAPI {
             if (rows == 0) ctx.status(HttpStatus.UNAUTHORIZED);
             else {
                 // Token cookie
-                Cookie tokenCookie = new Cookie("token", Jwts.builder().subject(uid).issuedAt(new Date()).expiration(Date.from(new Date().toInstant().plus(Duration.ofHours(24)))).signWith(global.jwtKey).compact());
+                Cookie tokenCookie = new Cookie("token", Jwts.builder().subject(uid).issuedAt(new Date()).expiration(Date.from(new Date().toInstant().plus(Duration.ofHours(24)))).signWith(Global.jwtKey).compact());
                 tokenCookie.setHttpOnly(true);
                 tokenCookie.setPath("/");
                 ctx.cookie(tokenCookie);

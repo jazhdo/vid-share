@@ -8,6 +8,7 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.text.DateFormat;
 import java.util.ArrayList;
@@ -20,7 +21,6 @@ import java.util.function.Function;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.slf4j.Logger;
-import org.thymeleaf.TemplateEngine;
 
 import com.caoccao.javet.swc4j.Swc4j;
 import com.caoccao.javet.swc4j.enums.Swc4jMediaType;
@@ -96,7 +96,6 @@ public class PageManager {
         } catch (SQLException ex) {
             ex.printStackTrace();
             getErrorPage(ctx, HttpStatus.INTERNAL_SERVER_ERROR);
-            return;
         }
     }
     public record HomepageVideo(String link, String thumbnail, String title, String description, String date, String uid, String displayname, String username) {}
@@ -113,8 +112,8 @@ public class PageManager {
                 String query = request.getParameter("q");
 
                 if (query != null) {
-                    List<SearchResult> searchResults = new ArrayList<>();
                     try {
+                        List<SearchResult> searchResults = new ArrayList<>();
                         JSONArray results = new JSONArray(DB.query("db/search", BodyPublishers.ofString(query), BodyHandlers.ofString()).body());
                         for (int i = 0; i < results.length(); i++) {
                             JSONObject result = results.getJSONObject(i);
@@ -123,13 +122,12 @@ public class PageManager {
                                 result.getString("displayname"), result.getString("username"), result.getInt("views"), result.getInt("likes"), 0, formatTimestamp(result.getLong("timestamp"))
                             ));
                         }
+                        getPage(ctx, "search", Map.of("results", searchResults, "search", new SearchData(query, searchResults.isEmpty())));
                     } catch (SQLException ex) {
                         ex.printStackTrace();
                         log.warn("Search Error: {}", ex.getMessage());
                         getErrorPage(ctx, HttpStatus.INTERNAL_SERVER_ERROR);
-                        return;
                     }
-                    getPage(ctx, "search", Map.of("results", searchResults, "search", new SearchData(query, searchResults.isEmpty())));
                 } else getErrorPage(ctx, HttpStatus.BAD_REQUEST);
             }
             case "login" -> getPage(ctx, page);
@@ -141,55 +139,37 @@ public class PageManager {
             case "make" -> getPage(ctx, global.checkAuth(request) ? page : "login");
             case "profile" -> {
                 if (global.checkAuth(request)) {
-                    Map<String, Object> context = new HashMap<>();
-                    String uid = Global.getCookieValue("uid", request.getCookies());
-                    context.put("pfp", uid);
-
-                    // Get user info
-                    String displayName = "Error", username = "Error", bio = "Error fetching bio";
-                    long timestamp = System.currentTimeMillis();
                     try {
-                        JSONArray results = DB.execute(new SQLStatement("SELECT username, displayname, bio, timestamp FROM users WHERE id = ?", uid));
-                        if (!results.isEmpty()) {
-                            JSONObject result = results.getJSONObject(0);
+                        String uid = Global.getCookieValue("uid", request.getCookies());
+                        String displayName = "Error", username = "Error", bio = "Error fetching bio";
+                        long timestamp = System.currentTimeMillis();
+                        JSONObject result = DB.executeFirst(new SQLStatement("SELECT username, displayname, bio, timestamp FROM users WHERE id = ?", uid));
+                        if (result != null) {
                             displayName = result.getString("displayname");
                             username = result.getString("username");
                             bio = result.getString("bio");
                             timestamp = result.getLong("timestamp");
                         }
+                        getPage(ctx, "profile", Map.of("pfp", uid, "display", displayName, "username", username, "bio", bio, "timestamp", formatTimestamp(timestamp), "uid", uid));
                     } catch (SQLException ex) {
                         ex.printStackTrace();
+                        getErrorPage(ctx, HttpStatus.INTERNAL_SERVER_ERROR);
                     }
-                    context.put("display", displayName);
-                    context.put("username", username);
-                    context.put("bio", bio);
-                    context.put("timestamp", formatTimestamp(timestamp));
-                    context.put("uid", uid);
-                    getPage(ctx, "profile", context);
                 } else getPage(ctx, "login");
             }
             default -> {
                 if (page.startsWith("@")) {
-                    Map<String, Object> pageContext = new HashMap<>();
-
                     try {
                         JSONObject result = DB.executeFirst(new SQLStatement("SELECT id, displayname, bio, timestamp FROM users WHERE username = ?", page.substring(1)));
-                        if (result != null) {
-                            pageContext.put("uid", result.getString("id"));
-                            pageContext.put("username", page.substring(1));
-                            pageContext.put("displayname", result.getString("displayname"));
-                            pageContext.put("bio", result.getString("bio"));
-                            pageContext.put("join", formatTimestamp(result.getLong("timestamp")));
-                        } else {
+                        if (result != null)  getPage(ctx, "user", Map.of("uid", result.getString("id"), "username", page.substring(1), "displayname", result.getString("displayname"), "bio", result.getString("bio"), "join", formatTimestamp(result.getLong("timestamp"))));
+                        else {
                             getErrorPage(ctx, HttpStatus.NOT_FOUND);
                             return;
                         }
                     } catch (SQLException ex) {
                         ex.printStackTrace();
+                        getErrorPage(ctx, HttpStatus.INTERNAL_SERVER_ERROR);
                     }
-
-                    // pageContext.setVariable("user", )
-                    getPage(ctx, "user", pageContext);
                 } else getErrorPage(ctx, HttpStatus.NOT_FOUND);
             }
         };
@@ -219,27 +199,31 @@ public class PageManager {
         getRawFile(ctx, fileName, contentType, a -> a);
     }
     private void getRawFile(Context ctx, String fileName, ContentType contentType, Function<String, String> handler) {
-        if (Global.DEBUG) {
-            try {
-                ctx.status(200).contentType(contentType).result(handler.apply(Files.readString(Global.filePath.resolve(fileName))));
-            } catch (IOException ex) {
-                ex.printStackTrace();
-            }
-        } else {
-            String fileContents = getFileContents(fileName);
-            switch (fileContents) {
-                case "404" -> ctx.status(404).contentType(ContentType.APPLICATION_JSON).result("{\"status\":\"404\",\"message\":\"The wanted file was not found.\"}");
-                case "500" -> ctx.status(500).contentType(ContentType.APPLICATION_JSON).result("{\"status\":\"500\",\"message\":\"There was an problem loading the file.\"}");
-                default -> ctx.status(200).contentType(contentType).result(handler.apply(fileContents));
-            };
-        }
+        String fileContents = getFileContents(fileName);
+        switch (fileContents) {
+            case "404" -> ctx.status(HttpStatus.NOT_FOUND).contentType(ContentType.APPLICATION_JSON).result("{\"status\":\"404\",\"message\":\"The wanted file was not found.\"}");
+            case "500" -> ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).contentType(ContentType.APPLICATION_JSON).result("{\"status\":\"500\",\"message\":\"There was an problem loading the file.\"}");
+            default -> ctx.status(HttpStatus.OK).contentType(contentType).result(handler.apply(fileContents));
+        };
     }
     private String getFileContents(String fileName) {
-        try (InputStream file = Global.classLoader.getResourceAsStream("templates/" + fileName)) {
-            if (file == null) return "404";
-            return new String(file.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            return "502";
+        if (Global.DEBUG) {
+            try {
+                Path path = Global.filePath.resolve(fileName);
+                if (!Files.exists(path)) return "404";
+                return Files.readString(path);
+            } catch (IOException ex) {
+                ex.printStackTrace();
+                return "500";
+            }
+        } else {
+            try (InputStream file = Global.classLoader.getResourceAsStream("templates/" + fileName)) {
+                if (file == null) return "404";
+                return new String(file.readAllBytes(), StandardCharsets.UTF_8);
+            } catch (IOException ex) {
+                ex.printStackTrace();
+                return "500";
+            }
         }
     }
 }

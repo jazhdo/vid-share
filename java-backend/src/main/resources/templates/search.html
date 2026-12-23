@@ -8,6 +8,11 @@
     flex-direction: column;
     padding: 20px;
 }
+#empty-search {
+    font-weight: 500;
+    font-size: 20px;
+    margin: 0px;
+}
 .result {
     display: flex;
     padding: 10px;
@@ -33,24 +38,27 @@
 <link rel="stylesheet" href="/css/video">
 <h1 id="header" th:text="|Search Results for '${search.query}'|">Search Results for </h1>
 <div id="results">
+    <h2 id="empty-search" th:if="${search.empty}">No results found :<<br>Try searching the title of a video on the homepage</h2>
     <!-- Repeat this for each result -->
     <div class="result" th:each="result : ${results}" th:object="${result}">
-        <img class="thumbnail" th:src="|${result.thumbnail}|" th:data-link="*{link}" onclick="window.location.href = this.getAttribute('data-link')">
+        <a class="thumbnail" href="*{link}">
+            <img th:src="*{thumbnail}">
+        </a>
         <div style="display: flex; flex-direction: column; margin: 0px 40px; justify-content: space-between; width: 100%">
             <div class="top">
                 <h2 th:text="*{title}">Video Title</h2>
                 <p th:text="*{description}">Video Description</p>
-                <div class="author" th:data-username="*{username}" onclick="window.location.href = '/@' + this.getAttribute('data-username')">
+                <a class="author" href="|/@*{username}|">
                     <img th:src="|/api/pfp/*{uid}|">
-                    <p th:text="|@*{displayname}|">John Doe</p>
-                </div>
+                    <p th:text="|@*{displayname}|">@John_Doe</p>
+                </a>
             </div>
             <div class="bottom">
                 <!-- Left -->
                 <p th:text="|Views: *{views} - Likes: *{likes} - Comments: *{comments}|">Views: 1M | Likes: 100k | Comments: 100k</p>
                 
                 <!-- Right -->
-                <p th:text="|Date: *{date}|">Date: MM/DD/YYYY</p>
+                <p th:text="|Uploaded *{date}|">Uploaded MM/DD/YY</p>
             </div>
         </div>
     </div>

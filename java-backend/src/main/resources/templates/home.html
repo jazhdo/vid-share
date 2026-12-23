@@ -19,7 +19,7 @@ h1 {
     padding: 20px;
 }
 .lower {
-    margin-top: 30px;
+    margin-top: 7px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -32,7 +32,9 @@ h1 {
 <h1>Home</h1>
 <div id="videos">
     <div class="video" th:each="video : ${videos}" th:object="${video}">
-        <img class="thumbnail" th:src="|*{thumbnail}|" th:data-link="*{link}" onclick="window.location.href = this.getAttribute('data-link')"></img>
+        <a class="thumbnail" th:href="*{link}">
+            <img th:src="|*{thumbnail}|" alt="Click to view video"></img>
+        </a>
         <div class="lower">
             <h2 class="title" th:text="*{title}"></h2>
             <p class="description" th:text="*{description}">Description here</p>

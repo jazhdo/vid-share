@@ -6,8 +6,6 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.sql.SQLException;
 import java.util.Base64;
 
-import org.json.JSONObject;
-
 import com.itsjaz.DB.SQLStatement;
 
 import io.javalin.http.ContentType;
@@ -26,15 +24,8 @@ public class VideoAPI {
 
     public void getVideo(Context ctx, String video) {
         try {
-            JSONObject res = DB.executeFirst(new SQLStatement("SELECT id FROM videos WHERE id = ?", video));
-            if (res != null) {
-                try {
-                    ctx.status(HttpStatus.OK).contentType(ContentType.VIDEO_MP4).result(DB.get("vid", BodyHandlers.ofByteArray(), "File-Id", video).body());
-                } catch (SQLException ex) {
-                    ex.printStackTrace();
-                    ctx.status(HttpStatus.INTERNAL_SERVER_ERROR);
-                }
-            } else ctx.status(HttpStatus.NOT_FOUND);
+            if (DB.executeFirst(new SQLStatement("SELECT id FROM videos WHERE id = ?", video)) != null) ctx.status(HttpStatus.OK).contentType(ContentType.VIDEO_MP4).result(DB.get("vid", BodyHandlers.ofByteArray(), "File-Id", video).body());
+            else ctx.status(HttpStatus.NOT_FOUND);
         } catch (SQLException ex) {
             ex.printStackTrace();
             ctx.status(HttpStatus.INTERNAL_SERVER_ERROR);
