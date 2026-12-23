@@ -4,6 +4,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.util.Date;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -40,20 +41,23 @@ public class GeneralAPI {
         }
         AuthRequest authRequest = ctx.bodyAsClass(AuthRequest.class);
         try {
-            JSONObject result = DB.execute(new SQLStatement("SELECT id, password FROM users WHERE username = ?", authRequest.username())).getJSONObject(0);
-            String id = result.getString("id");
-            if (encoder.matches(authRequest.password(), result.getString("password"))) {
-                Cookie tokenCookie = new Cookie("token", Jwts.builder().subject(id).issuedAt(new Date()).expiration(Date.from(new Date().toInstant().plus(Duration.ofHours(24)))).signWith(Global.jwtKey).compact());
-                tokenCookie.setHttpOnly(true);
-                tokenCookie.setPath("/");
-                ctx.cookie(tokenCookie);
+            JSONArray results = DB.execute(new SQLStatement("SELECT id, password FROM users WHERE username = ?", authRequest.username()));
+            if (results.length() > 0) {
+                JSONObject result = results.getJSONObject(0);
+                String id = result.getString("id");
+                if (encoder.matches(authRequest.password(), result.getString("password"))) {
+                    Cookie tokenCookie = new Cookie("token", Jwts.builder().subject(id).issuedAt(new Date()).expiration(Date.from(new Date().toInstant().plus(Duration.ofHours(24)))).signWith(Global.jwtKey).compact());
+                    tokenCookie.setHttpOnly(true);
+                    tokenCookie.setPath("/");
+                    ctx.cookie(tokenCookie);
 
-                Cookie UIDCookie = new Cookie("uid", id);
-                UIDCookie.setPath("/");
-                ctx.cookie(UIDCookie);
-                
-                ctx.status(HttpStatus.OK);
-            } else ctx.status(HttpStatus.UNAUTHORIZED);
+                    Cookie UIDCookie = new Cookie("uid", id);
+                    UIDCookie.setPath("/");
+                    ctx.cookie(UIDCookie);
+                    
+                    ctx.status(HttpStatus.OK);
+                } else ctx.status(HttpStatus.UNAUTHORIZED);
+            } else ctx.status(HttpStatus.NOT_FOUND);
         } catch (SQLException ex) {
             ex.printStackTrace();
             log.warn("Checking the login for user with username {} and password {} failed. Error: {}", new Object[]{authRequest.username(), authRequest.password(), ex.getMessage()});

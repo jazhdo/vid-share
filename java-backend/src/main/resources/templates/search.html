@@ -41,14 +41,14 @@
     <h2 id="empty-search" th:if="${search.empty}">No results found :<<br>Try searching the title of a video on the homepage</h2>
     <!-- Repeat this for each result -->
     <div class="result" th:each="result : ${results}" th:object="${result}">
-        <a class="thumbnail" href="*{link}">
+        <a class="thumbnail" th:href="*{link}">
             <img th:src="*{thumbnail}">
         </a>
         <div style="display: flex; flex-direction: column; margin: 0px 40px; justify-content: space-between; width: 100%">
             <div class="top">
                 <h2 th:text="*{title}">Video Title</h2>
                 <p th:text="*{description}">Video Description</p>
-                <a class="author" href="|/@*{username}|">
+                <a class="author" th:href="|/@*{username}|">
                     <img th:src="|/api/pfp/*{uid}|">
                     <p th:text="|@*{displayname}|">@John_Doe</p>
                 </a>

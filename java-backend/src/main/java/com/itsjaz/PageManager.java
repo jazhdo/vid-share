@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 
@@ -112,14 +113,19 @@ public class PageManager {
             case "search" -> {
                 String query = request.getParameter("q");
 
-                if (query != null) {
+                if (query != null && query.trim().length() > 0) {
                     try {
                         List<SearchResult> searchResults = new ArrayList<>();
-                        JSONArray results = new JSONArray(DB.query("db/search", BodyPublishers.ofString(query), BodyHandlers.ofString()).body());
+                        JSONArray results;
+                        try {
+                            results = new JSONArray(DB.query("db/search", BodyPublishers.ofString(query), BodyHandlers.ofString()).body());
+                        } catch (JSONException ex) {
+                            results = new JSONArray();
+                        }
                         for (int i = 0; i < results.length(); i++) {
                             JSONObject result = results.getJSONObject(i);
                             searchResults.add(new SearchResult(
-                                "/watch?v=" + result.getString("id"), result.getString("thumbnail"), result.getString("title"), result.getString("description"), result.getString("uid"),
+                                "/watch?v=" + result.getString("id"), "data:image/webp;base64," + result.getString("thumbnail"), result.getString("title"), result.getString("description"), result.getString("uid"),
                                 result.getString("displayname"), result.getString("username"), result.getInt("views"), result.getInt("likes"), 0, formatTimestamp(result.getLong("timestamp"))
                             ));
                         }

@@ -69,7 +69,9 @@
 </div>
 <div id="videos">
     <div class="video" th:each="video : ${videos}" th:object="${video}">
-        <img class="thumbnail" th:src="|*{thumbnail}|" th:onclick="|window.location.href = *{link}|"></img>
+        <a class="thumbnail" th:href="*{link}">
+            <img th:src="*{thumbnail}"></img>
+        </a>
         <div class="lower">
             <h2 class="title" th:text="*{title}"></h2>
             <p class="description" th:text="*{description}">Description here</p>

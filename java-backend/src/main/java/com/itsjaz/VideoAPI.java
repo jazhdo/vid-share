@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.util.HexFormat;
 
 import org.bytedeco.ffmpeg.global.avcodec;
+import org.bytedeco.ffmpeg.global.avutil;
 import org.bytedeco.javacv.FFmpegFrameFilter;
 import org.bytedeco.javacv.FFmpegFrameGrabber;
 import org.bytedeco.javacv.FFmpegFrameRecorder;
@@ -59,9 +60,11 @@ public class VideoAPI {
             // Convert video to 4:3 800x600 (omg this took so much research (no AI code though but I didn't figure out how to get mp4 so back to custom formats again))
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             try (FFmpegFrameGrabber grabber = new FFmpegFrameGrabber(new ByteArrayInputStream(file.content().readAllBytes()))) {
+                grabber.setPixelFormat(avutil.AV_PIX_FMT_NONE);
                 grabber.start();
-                FFmpegFrameFilter filter = new FFmpegFrameFilter("scale=600:800:force_original_aspect_ratio=decrease,pad=600:800:-1:-1:color=black", grabber.getImageWidth(), grabber.getImageHeight());
-                FFmpegFrameRecorder recorder = new FFmpegFrameRecorder(output, 600, 800, grabber.getAudioChannels());
+
+                FFmpegFrameFilter filter = new FFmpegFrameFilter("scale=800:600:force_original_aspect_ratio=decrease,pad=800:600:-1:-1:color=black", grabber.getImageWidth(), grabber.getImageHeight());
+                FFmpegFrameRecorder recorder = new FFmpegFrameRecorder(output, 800, 600, grabber.getAudioChannels());
 
                 // Filter setup
                 filter.setPixelFormat(grabber.getPixelFormat());
@@ -115,7 +118,7 @@ public class VideoAPI {
             // Convert thumbnail to 800:600 webp
             String resizedThumbnail;
             try {
-                resizedThumbnail = HexFormat.of().formatHex(ImmutableImage.loader().fromStream(thumbnail.content()).fit(600, 800, Color.BLACK).bytes(WebpWriter.MAX_LOSSLESS_COMPRESSION));
+                resizedThumbnail = HexFormat.of().formatHex(ImmutableImage.loader().fromStream(thumbnail.content()).fit(800, 600, Color.BLACK).bytes(WebpWriter.MAX_LOSSLESS_COMPRESSION));
             } catch (IOException ex) {
                 ex.printStackTrace();
                 return;

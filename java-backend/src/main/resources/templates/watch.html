@@ -58,7 +58,7 @@
 <div id="video-view">
     <video id="video" th:src="|/api/video/show/${id}|" type="video/mp4"></video>
     <div id="controls">
-        <button id="play" onclick="play();">
+        <button id="play" onclick="play();" tabindex="-1">
             <!-- SVG icons sourced from https://www.svgrepo.com/collection/minimal-ui-icons/27 -->
 
             <!-- Pause Icon -->
@@ -83,10 +83,10 @@
                 </g>
             </svg>
         </button>
-        <input id="pos" type="range" min="0" max="100" step="any">
+        <input id="pos" type="range" min="0" max="100" step="any" value="0">
         <p id="time">00:00 / 00:00</p>
         <div id="volume">
-            <button onclick="openVolume();">🔇</button>
+            <button onclick="openVolume();" tabindex="-1">🔇</button>
             <input type="range" style="display: none;">
         </div>
     </div>
@@ -101,16 +101,30 @@ function play() {
 
 // Sets up the video slider and current time label
 const /** @type {HTMLInputElement} */ sliderElement = document.getElementById("pos"), /** @type {HTMLParagraphElement} */ timeElement = document.getElementById("time")
-let lastTime = 0, formattedDuration = null;
+let lastTime = -1, formattedDuration = null;
 sliderElement.value = 0;
 videoElement.addEventListener("click", play);
 videoElement.onloadedmetadata = () => {
-    if (formattedDuration === null) formattedDuration = formatTimestamp(videoElement.duration);
-    timeElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
+    console.log("Video Loaded. Duration:", videoElement.duration);
+    checkInitialDuration();
+}
+videoElement.ondurationchange = () => {
+    console.log("Video duration changed:", videoElement.duration);
 }
 videoElement.onpause = () => {
     timeElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
     sliderElement.value = (videoElement.currentTime * 100) / videoElement.duration;
+}
+
+function isValidNumber(num) {
+    return num !== undefined && num !== null && !isNaN(num) && isFinite(num);
+}
+function checkInitialDuration() {
+    if (formattedDuration === null && isValidNumber(videoElement.duration)) {
+        formattedDuration = formatTimestamp(videoElement.duration);
+        console.log("Updated formatted duration:", formattedDuration);
+        videoElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
+    }
 }
 
 // Manual changing of the time
@@ -131,9 +145,9 @@ sliderElement.onchange = () => {
 
 // Changes the video's time every frame so it looks smooth
 function animationFrame() {
+    checkInitialDuration();
     if (!videoElement.paused && !changing) {
         if (lastTime != videoElement.currentTime) {
-            if (formattedDuration === null) formattedDuration = formatTimestamp(videoElement.duration);
             timeElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
             lastTime = videoElement.currentTime;
         }

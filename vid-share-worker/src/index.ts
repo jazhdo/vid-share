@@ -98,12 +98,13 @@ const paths: Record<string, unknown> = {
                 });
             }
         },
-        // Specialzed endpoint for dealing with pfp bytes
+        // Specialzed endpoint for searching
         "search": async (request: Request<unknown, IncomingRequestCfProperties<unknown>>, env: Env) => {
             const results = (await env.prod
                 .prepare("SELECT v.id, v.thumbnail, v.title, v.description, v.views, v.likes, v.shares, v.timestamp, u.id AS uid, u.displayname, u.username FROM videos v JOIN videos_search s ON v.rowid = s.rowid JOIN users u ON v.uid = u.id WHERE videos_search MATCH ? ORDER BY s.rank ASC")
                 .bind(await request.text()).run())?.results;
 
+            results.map(thing => thing.thumbnail = (new Uint8Array(thing.thumbnail as number[])).toBase64());
             console.log("Search Results: " + JSON.stringify(results));
 
             return new Response(results === undefined ? null : JSON.stringify(results));

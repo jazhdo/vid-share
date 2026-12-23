@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import javax.crypto.SecretKey;
 
+import org.bytedeco.ffmpeg.global.avutil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.thymeleaf.TemplateEngine;
@@ -69,6 +70,8 @@ public class Global {
             log.info("DEBUG mode on.");
             filePath = root.resolve("src", "main", "resources", "templates");
         } else filePath = null;
+
+        avutil.av_log_set_level(avutil.AV_LOG_ERROR);
     }
 
     // Startup
