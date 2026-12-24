@@ -117,7 +117,7 @@
 <div id="video-view">
     <video id="video" th:src="|/api/video/show/${id}|" type="video/mp4"></video>
     <div id="controls">
-        <button id="play" onclick="play();" tabindex="-1">
+        <button id="play" onclick="play();">
             <!--/* SVG icons sourced from https://www.svgrepo.com/collection/minimal-ui-icons/27 */-->
 
             <!--/* Pause Icon */-->
@@ -145,7 +145,7 @@
         <input id="pos" type="range" min="0" max="100" step="any" value="0">
         <p id="time">00:00 / 00:00</p>
         <section id="volume">
-            <button id="volume-button" onclick="openVolume();" tabindex="-1">
+            <button id="volume-button" onclick="openVolume();">
                 <label>🔇</label>
             </button>
             <div>
@@ -257,16 +257,17 @@ function clamp(min, value, max) {
 
 // Controls the volume slider
 const /** @type {HTMLButtonElement} */ volumeDisplayElement = document.getElementById("volume-button"), /** @type {HTMLInputElement} */ volumeInputElement = document.getElementById("volume-slider"),
-volumePreset = Number.parseInt(localStorage.getItem("volume")) || 50;
+volumePreset = +localStorage.getItem("volume");
 videoElement.volume = volumePreset / 100;
 volumeDisplayElement.innerText = videoElement.muted || videoElement.volume === 0 ? "🔇" : "🔈";
 function openVolume() {
     volumeInputElement.style.display = volumeInputElement.style.display === "none" ? "flex" : "none";
 }
 volumeInputElement.value = volumePreset;
-volumeInputElement.oninput = () => {
-    const /** @type {number} */ newVolume = volumeInputElement.valueAsNumber;
-    videoElement.volume = clamp(0, newVolume, 100) / 100;
+volumeInputElement.onchange = volumeInputElement.oninput = () => {
+    const newVolume = clamp(0, volumeInputElement.valueAsNumber, 100);
+    videoElement.volume = newVolume / 100;
+    if (videoElement.muted && newVolume > 0) videoElement.muted = false;
     volumeDisplayElement.innerText = videoElement.muted || videoElement.volume === 0 ? "🔇" : "🔈";
     localStorage.setItem("volume", newVolume.toString());
 }
@@ -282,33 +283,46 @@ document.onvisibilitychange = () => {
 window.addEventListener("keydown", (/** @type {KeyboardEvent} */ ev) => {
     switch (ev.key) {
         case "ArrowUp":
-            // TODO: Wire these into the audio control
+            keyModifyVolume(true);
             break;
         case "ArrowDown":
+            keyModifyVolume(false);
             break;
         case "ArrowLeft":
             changing = false;
-            if (videoElement.currentTime > 15) videoElement.currentTime -= 15;
-            else videoElement.currentTime = 0;
-            timeElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
-            sliderElement.value = (videoElement.currentTime * 100) / videoElement.duration;
+            if (isValidNumber(videoElement.currentTime) && isValidNumber(videoElement.duration)) {
+                if (videoElement.currentTime > 15) videoElement.currentTime -= 15;
+                else videoElement.currentTime = 0;
+                timeElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
+                sliderElement.value = (videoElement.currentTime * 100) / videoElement.duration;
+            }
             break;
         case "ArrowRight":
             changing = false;
-            if (videoElement.currentTime < videoElement.duration - 15) videoElement.currentTime += 15;
-            else videoElement.currentTime = videoElement.duration;
-            timeElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
-            sliderElement.value = (videoElement.currentTime * 100) / videoElement.duration;
+            if (isValidNumber(videoElement.currentTime) && isValidNumber(videoElement.duration)) {
+                if (videoElement.currentTime < videoElement.duration - 15) videoElement.currentTime += 15;
+                else videoElement.currentTime = videoElement.duration;
+                timeElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
+                sliderElement.value = (videoElement.currentTime * 100) / videoElement.duration;
+            }
             break;
         case " ":
-            if (document.activeElement === document.body) play();
+            if (document.activeElement === document.body || document.activeElement === videoElement || document.activeElement === sliderElement) play();
             break;
         default:
             console.log(ev.key);
             return;
-            break;
     }
 }, {
     "capture": true
 });
+function keyModifyVolume(up) {
+    if (isValidNumber(videoElement.volume)) {
+        const newVolume = clamp(0, (videoElement.volume * 100) + (up ? 10 : -10), 100);
+        volumeInputElement.value = newVolume;
+        videoElement.volume = newVolume / 100;
+        volumeDisplayElement.innerText = videoElement.muted || videoElement.volume === 0 ? "🔇" : "🔈";
+        localStorage.setItem("volume", newVolume.toString());
+    }
+}
 </script>
