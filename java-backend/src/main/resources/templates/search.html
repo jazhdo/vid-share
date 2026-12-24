@@ -3,10 +3,11 @@
     margin: 0px;
     margin-bottom: 40px;
 }
-.results {
+#results {
     display: flex;
     flex-direction: column;
     padding: 20px;
+    gap: 40px;
 }
 #empty-search {
     font-weight: 500;
@@ -16,7 +17,7 @@
 .result {
     display: flex;
     padding: 10px;
-    border-radius: 28px;
+    border-radius: 30px;
     height: fit-content;
     background-color: hsl(0, 0%, 80%);
 }
@@ -39,7 +40,7 @@
 <h1 id="header" th:text="|Search Results for '${search.query}'|">Search Results for </h1>
 <div id="results">
     <h2 id="empty-search" th:if="${search.empty}">No results found :<<br>Try searching the title of a video on the homepage</h2>
-    <!-- Repeat this for each result -->
+    <!--/* Repeat this for each result */-->
     <div class="result" th:each="result : ${results}" th:object="${result}">
         <a class="thumbnail" th:href="*{link}">
             <img th:src="*{thumbnail}">
@@ -54,10 +55,10 @@
                 </a>
             </div>
             <div class="bottom">
-                <!-- Left -->
+                <!--/* Left */-->
                 <p th:text="|Views: *{views} - Likes: *{likes} - Comments: *{comments}|">Views: 1M | Likes: 100k | Comments: 100k</p>
                 
-                <!-- Right -->
+                <!--/* Right */-->
                 <p th:text="|Uploaded *{date}|">Uploaded MM/DD/YY</p>
             </div>
         </div>

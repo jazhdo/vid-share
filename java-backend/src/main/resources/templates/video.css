@@ -12,7 +12,6 @@
     border-radius: 20px;
     width: 480px;
     height: 360px;
-
     user-select: none;
     -ms-user-select: none;
     -moz-user-select: none;
@@ -22,15 +21,15 @@
 .author {
     display: flex;
     align-items: center;
-
     padding: 5px;
-
     background-color: hsl(0, 0%, 90%);
     border-radius: 100px;
-
     width: fit-content;
-
     text-decoration: none;
+    user-select: none;
+    -ms-user-select: none;
+    -moz-user-select: none;
+    -webkit-user-select: none;
 }
 .author:hover {
     background-color: hsl(0, 0%, 87%);
@@ -39,10 +38,8 @@
 .author img {
     width: 50px;
     height: 50px;
-
     border-radius: 100px;
     border: solid hsla(0, 0%, 70%) 4px;
-
     user-select: none;
     -ms-user-select: none;
     -moz-user-select: none;
@@ -52,6 +49,5 @@
     font-size: 19px;
     font-weight: 500;
     color: black;
-
     margin: 17px;
 }

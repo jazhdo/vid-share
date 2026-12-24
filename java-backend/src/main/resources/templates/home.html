@@ -1,6 +1,5 @@
 <style>
 h1 {
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
     font-size: 32px;
     font-weight: 500;
 }
@@ -13,10 +12,10 @@ h1 {
 }
 .video {
     background-color: hsl(0, 0%, 80%);
-    border-radius: 37px;
+    border-radius: 30px;
     height: fit-content;
     width: fit-content;
-    padding: 20px;
+    padding: 10px;
     width: 480px;
 }
 .lower {
@@ -30,6 +29,11 @@ h1 {
     overflow-wrap: break-word;
     width: 100%;
 }
+.date {
+    text-align: center;
+    font-size: 16px;
+    font-weight: 400;
+}
 </style>
 <link rel="stylesheet" href="/css/video">
 <h1>Home</h1>
@@ -38,7 +42,7 @@ h1 {
         <a class="thumbnail" th:href="|/watch?v=*{id}|">
             <img th:src="|data:image/webp;base64,*{thumbnail}|" alt="Click to view video"></img>
         </a>
-        <!-- String id, String uid, String thumbnail, String title, String description, long timestamp, String displayname, String username, String content_type -->
+        <!--/* String id, String uid, String thumbnail, String title, String description, long timestamp, String displayname, String username, String content_type */-->
         <div class="lower">
             <h2 class="title" th:text="*{title}"></h2>
             <p class="description" th:text="*{description}">Description here</p>

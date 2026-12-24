@@ -22,6 +22,10 @@
     display: flex;
     justify-content: center;
     align-items: center;
+    width: 27px;
+    height: 27px;
+    border-radius: 7px;
+    border: 1px solid black;
 }
 #play svg {
     width: 20px;
@@ -50,18 +54,73 @@
     font-weight: 400;
 }
 #volume {
+    width: 25px;
+    position: relative;
+    border: 1px solid black;
+    border-radius: 7px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+#volume:has(div #volume-slider[style="display: flex;"]) {
+    border-top: 1px solid transparent;
+    border-top-left-radius: 0px;
+    border-top-right-radius: 0px;
+}
+#volume-button {
+    height: 25px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    appearance: none;
+    -moz-appearance: none;
+    -webkit-appearance: none;
+    background-color: hsla(0, 0%, 0%, 0%);
+    border: none;
+    font-size: 16px;
+    font-weight: 100;
+}
+#volume-button:hover {
+    cursor: pointer;
+}
+#volume div {
+    border-radius: 27px 27px 0px 0px;
+    border: solid 1px black;
+    border-bottom: none;
+    width: 25px;
+    position: absolute;
+    bottom: 25px;
+    background-color: hsl(0, 0%, 80%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+/* Some I think firefox only quirks with the pixels, no idea why this needs to be addressed but it just creates a one-pixel (sometimes 0.5) mismatch */
+@media (max-width: 443px) {
+    #volume div {
+        width: 24.5px;
+    }
+}
+@media (max-width: 440px) {
+    #volume div {
+        width: 24px;
+    }
+}
+#volume div:has(input[style="display: none;"]) {
+    border: none;
+}
+#volume-slider {
     writing-mode: vertical-lr;
     direction: rtl;
-    display: inline-flex;
 }
 </style>
 <div id="video-view">
     <video id="video" th:src="|/api/video/show/${id}|" type="video/mp4"></video>
     <div id="controls">
         <button id="play" onclick="play();" tabindex="-1">
-            <!-- SVG icons sourced from https://www.svgrepo.com/collection/minimal-ui-icons/27 -->
+            <!--/* SVG icons sourced from https://www.svgrepo.com/collection/minimal-ui-icons/27 */-->
 
-            <!-- Pause Icon -->
+            <!--/* Pause Icon */-->
             <svg id="pause-icon" width="800px" height="800px" viewBox="-1 0 8 8" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
                 <g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
                     <g transform="translate(-227.000000, -3765.000000)" fill="#000000">
@@ -72,7 +131,7 @@
                 </g>
             </svg>
 
-            <!-- Play Icon -->
+            <!--/* Play Icon */-->
             <svg id="play-icon" width="800px" height="800px" viewBox="-0.5 0 7 7" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
                 <g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
                     <g transform="translate(-347.000000, -3766.000000)" fill="#000000">
@@ -85,17 +144,21 @@
         </button>
         <input id="pos" type="range" min="0" max="100" step="any" value="0">
         <p id="time">00:00 / 00:00</p>
-        <div id="volume">
-            <button onclick="openVolume();" tabindex="-1">🔇</button>
-            <input type="range" style="display: none;">
-        </div>
+        <section id="volume">
+            <button id="volume-button" onclick="openVolume();" tabindex="-1">
+                <label>🔇</label>
+            </button>
+            <div>
+                <input id="volume-slider" type="range" style="display: none;">
+            </div>
+        </section>
     </div>
 </div>
 <script>
 // The pause/play button
 const /** @type {HTMLVideoElement} */ videoElement = document.getElementById("video");
 function play() {
-    if (videoElement.paused) videoElement.play();
+    if (videoElement.paused) videoElement.play().catch(error => console.error(error));
     else videoElement.pause();
 }
 
@@ -112,7 +175,7 @@ videoElement.ondurationchange = () => {
     console.log("Video duration changed:", videoElement.duration);
 }
 videoElement.onpause = () => {
-    timeElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
+    timeElement.textContent = videoTime();
     sliderElement.value = (videoElement.currentTime * 100) / videoElement.duration;
 }
 
@@ -123,8 +186,17 @@ function checkInitialDuration() {
     if (formattedDuration === null && isValidNumber(videoElement.duration)) {
         formattedDuration = formatTimestamp(videoElement.duration);
         console.log("Updated formatted duration:", formattedDuration);
-        videoElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
+        videoElement.textContent = currentVideoTime() + " / " + formattedDuration;
     }
+}
+function currentVideoTime() {
+    return isValidNumber(videoElement.currentTime) ? formatTimestamp(videoElement.currentTime) : "00:00";
+}
+function totalVideoTime() {
+    return formattedDuration || "00:00";
+}
+function videoTime() {
+    return currentVideoTime() + " / " + totalVideoTime();
 }
 
 // Manual changing of the time
@@ -134,11 +206,13 @@ sliderElement.onpointerdown = () => {
 }
 sliderElement.oninput = () => {
     changing = true;
-    timeElement.textContent = formatTimestamp((sliderElement.value * videoElement.duration) / 100) + " / " + formattedDuration;
+    timeElement.textContent = (isValidNumber(sliderElement.value) && isValidNumber(videoElement.duration) ? formatTimestamp((sliderElement.value * videoElement.duration) / 100) : "00:00") + " / " + totalVideoTime();
 }
 sliderElement.onchange = () => {
     if (changing) {
-        videoElement.currentTime = (sliderElement.value * videoElement.duration) / 100;
+        if (isValidNumber(sliderElement.value) && isValidNumber(videoElement.duration)) {
+            videoElement.currentTime = (sliderElement.value * videoElement.duration) / 100;
+        }
         changing = false;
     }
 }
@@ -148,7 +222,7 @@ function animationFrame() {
     checkInitialDuration();
     if (!videoElement.paused && !changing) {
         if (lastTime != videoElement.currentTime) {
-            timeElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
+            timeElement.textContent = videoTime();
             lastTime = videoElement.currentTime;
         }
         sliderElement.value = (videoElement.currentTime * 100) / videoElement.duration;
@@ -182,9 +256,10 @@ function clamp(min, value, max) {
 }
 
 // Controls the volume slider
-const /** @type {HTMLButtonElement} */ volumeDisplayElement = document.querySelector("#volume button"), /** @type {HTMLInputElement} */ volumeInputElement = document.querySelector("#volume input"), volumePreset = Number.parseInt(localStorage.getItem("volume")) || 50;
+const /** @type {HTMLButtonElement} */ volumeDisplayElement = document.getElementById("volume-button"), /** @type {HTMLInputElement} */ volumeInputElement = document.getElementById("volume-slider"),
+volumePreset = Number.parseInt(localStorage.getItem("volume")) || 50;
 videoElement.volume = volumePreset / 100;
-volumeDisplayElement.innerText = videoElement.muted ? "🔇" : "🔈";
+volumeDisplayElement.innerText = videoElement.muted || videoElement.volume === 0 ? "🔇" : "🔈";
 function openVolume() {
     volumeInputElement.style.display = volumeInputElement.style.display === "none" ? "flex" : "none";
 }
@@ -192,7 +267,7 @@ volumeInputElement.value = volumePreset;
 volumeInputElement.oninput = () => {
     const /** @type {number} */ newVolume = volumeInputElement.valueAsNumber;
     videoElement.volume = clamp(0, newVolume, 100) / 100;
-    volumeDisplayElement.innerText = videoElement.muted ? "🔇" : "🔈";
+    volumeDisplayElement.innerText = videoElement.muted || videoElement.volume === 0 ? "🔇" : "🔈";
     localStorage.setItem("volume", newVolume.toString());
 }
 
@@ -226,7 +301,7 @@ window.addEventListener("keydown", (/** @type {KeyboardEvent} */ ev) => {
             sliderElement.value = (videoElement.currentTime * 100) / videoElement.duration;
             break;
         case " ":
-            play();
+            if (document.activeElement === document.body) play();
             break;
         default:
             console.log(ev.key);

@@ -140,8 +140,10 @@ public class PageManager {
             case "login" -> getPage(ctx, page);
             case "watch" -> {
                 String videoID = request.getParameter("v");
-                log.info("Watching video: {}", videoID);
-                getPage(ctx, "watch", Map.of("id", videoID));
+                if (videoID != null && !videoID.isBlank()) {
+                    log.info("Watching video: {}", videoID);
+                    getPage(ctx, "watch", Map.of("id", videoID));
+                } else getErrorPage(ctx, HttpStatus.NOT_FOUND);
             }
             case "make" -> getPage(ctx, global.checkAuth(request) ? page : "login");
             case "profile" -> {
