@@ -26,7 +26,7 @@
         {
             "binding": "prod",
             "database_name": "vid-share",
-            "database_id": "0939b37d-a9dd-4224-bc2e-84241893e70d"
+            "database_id": "7b19d65c-c3ba-416a-8bd8-08be8ff16893"
         }
     ],
     "r2_buckets": [

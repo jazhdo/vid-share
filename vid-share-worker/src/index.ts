@@ -138,33 +138,8 @@ const paths: Record<string, unknown> = {
 
             return new Response(await file.arrayBuffer());
         } else if (request.method === "QUERY") {
-            // id TEXT, uid TEXT, thumbnail BLOB, title TEXT, description TEXT, views INTEGER, likes INTEGER, comments INTEGER, shares INTEGER, timestamp INTEGER
-            // type Video = {
-            //     id: string,
-            //     uid: string,
-            //     thumbnail: number[],
-            //     title: string,
-            //     description: string,
-            //     views: number,
-            //     likes: number,
-            //     comments: number,
-            //     shares: number,
-            //     timestamp: number
-            // }
-            // type VideoOutput = {
-            //     id: string,
-            //     uid: string,
-            //     thumbnail: string,
-            //     title: string,
-            //     description: string,
-            //     views: number,
-            //     likes: number,
-            //     comments: number,
-            //     shares: number,
-            //     timestamp: number
-            // }
             const statement = await request.json<SQLStatement>();
-            const finalResults: Object[] = [];
+            const finalResults: Record<string, any>[] = [];
             (await env.prod.prepare(statement.sql).bind(...statement.params).run()).results.forEach(video => {
                 video.thumbnail = (new Uint8Array(video.thumbnail as number[])).toBase64();
                 finalResults.push(video);

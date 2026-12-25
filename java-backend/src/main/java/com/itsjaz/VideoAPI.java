@@ -1,13 +1,13 @@
 package com.itsjaz;
 
 import java.awt.Color;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.sql.SQLException;
 import java.util.HexFormat;
 
@@ -60,67 +60,69 @@ public class VideoAPI {
             }
 
             // Convert video to 4:3 800x600 (omg this took so much research (no AI code though but I didn't figure out how to get mp4 so back to custom formats again))
-            byte[] outputBytes;
-            try (FFmpegFrameGrabber grabber = new FFmpegFrameGrabber(new ByteArrayInputStream(file.content().readAllBytes()))) {
-                // Grabber setup
-                grabber.setPixelFormat(avutil.AV_PIX_FMT_NONE);
-                grabber.start();
+            String id = Global.newID();
+            try {
+                // Write input to a file instead of keeping it in memory to save memory
+                Path input = Files.createTempFile("video-input-", ".mp4");
+                Files.copy(file.content(), input, StandardCopyOption.REPLACE_EXISTING);
 
                 // Setup output (so moov can actually be modified)
-                Path output = Files.createTempFile("video-input-", ".mp4");
+                Path output = Files.createTempFile("video-output-", ".mp4");
 
-                try (
-                    // Auto-close because they have .close();
-                    FFmpegFrameFilter filter = new FFmpegFrameFilter("scale=800:600:force_original_aspect_ratio=decrease,pad=800:600:-1:-1:color=black", grabber.getImageWidth(), grabber.getImageHeight());
-                    FFmpegFrameRecorder recorder = new FFmpegFrameRecorder(output.toFile(), 800, 600, grabber.getAudioChannels());
-                ) {
-                    // Filter setup
-                    filter.setPixelFormat(grabber.getPixelFormat());
-                    filter.start();
+                try (FFmpegFrameGrabber grabber = new FFmpegFrameGrabber(input.toFile())) {
+                    // Grabber setup
+                    grabber.setPixelFormat(avutil.AV_PIX_FMT_NONE);
+                    grabber.start();
 
-                    // Video setup
-                    recorder.setFormat("mp4");
-                    recorder.setFrameRate(grabber.getFrameRate());
-                    recorder.setVideoBitrate(grabber.getVideoBitrate());
-                    recorder.setVideoCodec(avcodec.AV_CODEC_ID_H264);
-                    recorder.setOption("movflags", "+faststart"); // I think moves moov bytes of metadata to the front so videos are less laggy?
+                    try (
+                        // Auto-close because they have .close();
+                        FFmpegFrameFilter filter = new FFmpegFrameFilter("scale=800:600:force_original_aspect_ratio=decrease,pad=800:600:-1:-1:color=black", grabber.getImageWidth(), grabber.getImageHeight());
+                        FFmpegFrameRecorder recorder = new FFmpegFrameRecorder(output.toFile(), 800, 600, grabber.getAudioChannels());
+                    ) {
+                        // Filter setup
+                        filter.setPixelFormat(avutil.AV_PIX_FMT_YUV420P);
+                        filter.start();
 
-                    // Setup audio
-                    boolean hasAudio = grabber.getAudioChannels() > 0;
-                    if (hasAudio) {
-                        recorder.setAudioCodec(avcodec.AV_CODEC_ID_AAC);
-                        recorder.setSampleRate(grabber.getSampleRate());
-                        recorder.setAudioBitrate(grabber.getAudioBitrate());
+                        // Video setup
+                        recorder.setFormat("mp4");
+                        recorder.setFrameRate(grabber.getFrameRate());
+                        recorder.setVideoOption("preset", "ultrafast");
+                        recorder.setVideoBitrate(grabber.getVideoBitrate());
+                        recorder.setVideoCodec(avcodec.AV_CODEC_ID_H264);
+                        recorder.setOption("movflags", "+faststart"); // I think moves moov bytes of metadata to the front so videos are less laggy?
+
+                        // Setup audio
+                        boolean hasAudio = grabber.getAudioChannels() > 0;
+                        if (hasAudio) {
+                            recorder.setAudioCodec(avcodec.AV_CODEC_ID_AAC);
+                            recorder.setSampleRate(grabber.getSampleRate());
+                            recorder.setAudioBitrate(grabber.getAudioBitrate());
+                        }
+                        recorder.start();
+
+                        // Get all the frames
+                        Frame current;
+                        while ((current = grabber.grab()) != null) {
+                            // Video and audio are sent separately
+                            if (current.image != null) {
+                                filter.push(current);
+                                // Record each pull because it can pull more than one frame
+                                Frame pulled;
+                                while ((pulled = filter.pull()) != null) recorder.record(pulled);
+                            } else if (current.samples != null && hasAudio) recorder.record(current);
+                        }
                     }
-                    recorder.start();
+                }
 
-                    // Get all the frames
-                    Frame current;
-                    while ((current = grabber.grab()) != null) {
-                        // Video and audio are sent separately
-                        if (current.image != null) {
-                            filter.push(current);
-                            // Record each pull because it can pull more than one frame
-                            Frame pulled;
-                            while ((pulled = filter.pull()) != null) recorder.record(pulled);
-                        } else if (current.samples != null && hasAudio) recorder.record(current);
-                    }
+                // Copy video into place
+                ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).contentType(ContentType.TEXT_PLAIN).result(id);
+                try {
+                    DB.post("vid", BodyPublishers.ofFile(output), BodyHandlers.ofString(), "Content-Type", "video/mp4", "File-Id", id);
                 } finally {
-                    outputBytes = Files.readAllBytes(output);
+                    Files.deleteIfExists(input);
                     Files.deleteIfExists(output);
                 }
-            } catch (IOException ex) {
-                ex.printStackTrace();
-                return;
-            }
-
-            // Copy video into place
-            String id = Global.newID();
-            ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).contentType(ContentType.TEXT_PLAIN).result(id);
-            if (outputBytes == null || outputBytes.length <= 0) return;
-            try {
-                DB.post("vid", BodyPublishers.ofByteArray(outputBytes), BodyHandlers.ofString(), "Content-Type", file.contentType(), "File-Id", id);
-            } catch (SQLException ex) {
+            } catch (IOException | SQLException ex) {
                 ex.printStackTrace();
                 return;
             }
