@@ -7,9 +7,15 @@
 	"name": "vid-share-worker",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-11-04",
-	"observability": {
-		"enabled": true
-	},
+    "observability": {
+        "logs": {
+            "enabled": true,
+            "invocation_logs": true
+        },
+        "traces": {
+            "enabled": false
+        }
+    },
 	"upload_source_maps": true,
 	/**
 	 * Smart Placement

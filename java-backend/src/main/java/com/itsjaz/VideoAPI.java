@@ -2,7 +2,6 @@ package com.itsjaz;
 
 import java.awt.Color;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.file.Files;
@@ -76,16 +75,18 @@ public class VideoAPI {
 
                     try (
                         // Auto-close because they have .close();
-                        FFmpegFrameFilter filter = new FFmpegFrameFilter("scale=800:600:force_original_aspect_ratio=decrease,pad=800:600:-1:-1:color=black", grabber.getImageWidth(), grabber.getImageHeight());
+                        FFmpegFrameFilter filter = new FFmpegFrameFilter("scale=800:600:force_original_aspect_ratio=decrease,pad=800:600:-1:-1:color=black,format=yuv420p", grabber.getImageWidth(), grabber.getImageHeight());
                         FFmpegFrameRecorder recorder = new FFmpegFrameRecorder(output.toFile(), 800, 600, grabber.getAudioChannels());
                     ) {
                         // Filter setup
-                        filter.setPixelFormat(avutil.AV_PIX_FMT_YUV420P);
+                        filter.setPixelFormat(grabber.getPixelFormat());
+                        filter.setSampleFormat(grabber.getSampleFormat());
                         filter.start();
 
                         // Video setup
                         recorder.setFormat("mp4");
                         recorder.setFrameRate(grabber.getFrameRate());
+                        recorder.setPixelFormat(avutil.AV_PIX_FMT_YUV420P);
                         recorder.setVideoOption("preset", "ultrafast");
                         recorder.setVideoBitrate(grabber.getVideoBitrate());
                         recorder.setVideoCodec(avcodec.AV_CODEC_ID_H264);
@@ -108,7 +109,7 @@ public class VideoAPI {
                                 filter.push(current);
                                 // Record each pull because it can pull more than one frame
                                 Frame pulled;
-                                while ((pulled = filter.pull()) != null) recorder.record(pulled);
+                                while ((pulled = filter.pull()) != null) recorder.record(pulled, avutil.AV_PIX_FMT_YUV420P);
                             } else if (current.samples != null && hasAudio) recorder.record(current);
                         }
                     }
