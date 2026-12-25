@@ -28,9 +28,13 @@ form label.upload:hover {
 form label.upload p {
     margin: 0px;
 }
+form label.upload, #thumbnail-preview {
+    width: clamp(100px, 100dvw - var(--two-main-margin) - 30px, 480px);
+    height: auto;
+    aspect-ratio: 4 / 3;
+}
 #thumbnail-preview {
-    width: 480px;
-    height: 360px;
+    background-color: black;
 }
 #video-preview {
     width: 480px;

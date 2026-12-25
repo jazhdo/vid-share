@@ -21,7 +21,7 @@ h1 {
     border-radius: 20px;
     margin-bottom: 30px;
     padding: 15px;
-    width: clamp(200px, calc(100vw - clamp(20px, 10vw, 80px) - 70px), 370px);
+    width: clamp(200px, calc(100vw - var(--two-main-margin) - 70px), 370px);
 }
 #pfp {
     display: flex;
@@ -86,7 +86,7 @@ h1 {
 
     font-size: 16px;
     font-weight: 400;
-    width: clamp(100px, calc(100vw - clamp(20px, 10vw, 80px) - 215px), 225px);
+    width: clamp(100px, calc(100vw - var(--two-main-margin) - 215px), 225px);
 }
 #names p {
     margin: 0px;
@@ -100,7 +100,7 @@ h1 {
 }
 #content textarea {
     field-sizing: content;
-    width: clamp(230px, calc(100vw - clamp(20px, 10vw, 80px) - 48px), 600px);
+    width: clamp(230px, calc(100vw - var(--two-main-margin) - 48px), 600px);
     min-height: 100px;
     resize: none;
 
@@ -115,7 +115,7 @@ h1 {
     font-weight: 450;
 }
 #save-button {
-    width: clamp(100px, calc(100vw - clamp(20px, 10vw, 80px) - 40px), 340px);
+    width: clamp(100px, calc(100vw - var(--two-main-margin) - 40px), 340px);
 }
 
 .button {

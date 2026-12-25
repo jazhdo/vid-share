@@ -4,13 +4,13 @@
     flex-direction: column;
     background-color: hsl(0, 0%, 80%);
     border-radius: 22px;
-    --main-margin: clamp(10px, 5vw, 40px);
-    --two-main-margin: calc(2 * var(--main-margin));
     width: min(100dvw - var(--two-main-margin), (100dvh - var(--two-main-margin) - 135px) * (4 / 3));
     height: auto;
 }
-/* #video {
-} */
+#video {
+    aspect-ratio: 4 / 3;
+    background-color: black;
+}
 #controls {
     padding: 15px;
     display: flex;
@@ -44,6 +44,7 @@
 }
 #pos {
     flex: 1;
+    min-width: 50px;
 }
 #time {
     display: flex;
@@ -185,7 +186,7 @@ function checkInitialDuration() {
     if (formattedDuration === null && isValidNumber(videoElement.duration)) {
         formattedDuration = formatTimestamp(videoElement.duration);
         console.log("Updated formatted duration:", formattedDuration);
-        timeElement.textContent = currentVideoTime() + " / " + formattedDuration;
+        timeElement.textContent = currentVideoTime() + "/" + formattedDuration;
     }
 }
 function currentVideoTime() {
@@ -195,7 +196,7 @@ function totalVideoTime() {
     return formattedDuration || "00:00";
 }
 function videoTime() {
-    return currentVideoTime() + " / " + totalVideoTime();
+    return currentVideoTime() + "/" + totalVideoTime();
 }
 
 // Manual changing of the time
@@ -205,7 +206,7 @@ sliderElement.onpointerdown = () => {
 }
 sliderElement.oninput = () => {
     changing = true;
-    timeElement.textContent = (isValidNumber(sliderElement.value) && isValidNumber(videoElement.duration) ? formatTimestamp((sliderElement.value * videoElement.duration) / 100) : "00:00") + " / " + totalVideoTime();
+    timeElement.textContent = (isValidNumber(sliderElement.value) && isValidNumber(videoElement.duration) ? formatTimestamp((sliderElement.value * videoElement.duration) / 100) : "00:00") + "/" + totalVideoTime();
 }
 sliderElement.onchange = () => {
     if (changing) {
@@ -292,7 +293,7 @@ window.addEventListener("keydown", (/** @type {KeyboardEvent} */ ev) => {
             if (isValidNumber(videoElement.currentTime) && isValidNumber(videoElement.duration)) {
                 if (videoElement.currentTime > 15) videoElement.currentTime -= 5;
                 else videoElement.currentTime = 0;
-                timeElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
+                timeElement.textContent = videoTime();
                 sliderElement.value = (videoElement.currentTime * 100) / videoElement.duration;
             } 
             break;
@@ -301,7 +302,7 @@ window.addEventListener("keydown", (/** @type {KeyboardEvent} */ ev) => {
             if (isValidNumber(videoElement.currentTime) && isValidNumber(videoElement.duration)) {
                 if (videoElement.currentTime < videoElement.duration - 5) videoElement.currentTime += 15;
                 else videoElement.currentTime = videoElement.duration;
-                timeElement.textContent = formatTimestamp(videoElement.currentTime) + " / " + formattedDuration;
+                timeElement.textContent = videoTime();
                 sliderElement.value = (videoElement.currentTime * 100) / videoElement.duration;
             }
             break;

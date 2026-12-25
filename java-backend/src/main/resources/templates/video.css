@@ -1,6 +1,4 @@
 .thumbnail {
-    width: 480px;
-    height: 360px;
     display: flex;
     background-color: black;
     border-radius: 20px;
@@ -10,8 +8,7 @@
 }
 .thumbnail img {
     border-radius: 20px;
-    width: 480px;
-    height: 360px;
+    aspect-ratio: 4 / 3;
     user-select: none;
     -ms-user-select: none;
     -moz-user-select: none;

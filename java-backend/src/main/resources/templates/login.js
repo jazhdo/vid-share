@@ -1,6 +1,6 @@
 const /** @type {HTMLFormElement} */ form = document.getElementById("login-form"), /** @type {HTMLInputElement} */ passwordInput = form.querySelector("input[name=\"password\"]"),
 /** @type {HTMLParagraphElement} */ error = document.getElementById("error-display"), /** @type {HTMLHeaderElement} */ title = document.getElementById("title"),
-/** @type {HTMLButtonElement} */ submitButton = document.querySelector("#login-form button[type=\"submit\"]");
+/** @type {HTMLButtonElement} */ submitButton = document.querySelector("#login-form button[type=\"submit\"]"), /** @type {HTMLDivElement} */ windowElement = document.getElementById("window");
 form.addEventListener("submit", async (/** @type {SubmitEvent} */ event) => {
     event.preventDefault();
 
@@ -24,13 +24,13 @@ form.addEventListener("submit", async (/** @type {SubmitEvent} */ event) => {
         if (res.status === 401 || res.status === 500) return showError("That username is already taken. Please try another.");
     }
 
-    document.getElementById("window").querySelectorAll("button").forEach(element => element.onclick = () => {});
+    windowElement.querySelectorAll("button").forEach(element => element.onclick = () => {});
     form.querySelectorAll("input").forEach(element => element.disabled = true);
     error.style.color = "green";
     error.textContent = "Successful " + (login ? "sign in" : "sign up") + ". Redirecting...";
     error.style.display = "block";
-    
-    window.location.href = new URLSearchParams(window.location.search).get("redirect") || "/profile";
+
+    window.location.href = "/" + (windowElement.getAttribute("data-redirect") || "profile");
 });
 
 let login = true, displayedError = null;

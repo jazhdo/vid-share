@@ -13,10 +13,10 @@ h1 {
 .video {
     background-color: hsl(0, 0%, 80%);
     border-radius: 30px;
-    height: fit-content;
-    width: fit-content;
+    --video-width: clamp(300px, 100dvw - var(--two-main-margin) - 20px, 480px);
+    width: var(--video-width);
+    height: auto;
     padding: 10px;
-    width: 480px;
 }
 .lower {
     margin-top: 7px;
@@ -33,6 +33,11 @@ h1 {
     text-align: center;
     font-size: 16px;
     font-weight: 400;
+}
+
+.thumbnail img {
+    width: var(--video-width);
+    height: calc(var(--video-width) * (3 / 4));
 }
 </style>
 <link rel="stylesheet" href="/css/video">

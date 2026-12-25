@@ -137,7 +137,6 @@ public class PageManager {
                     }
                 } else getErrorPage(ctx, HttpStatus.BAD_REQUEST);
             }
-            case "login" -> getPage(ctx, page);
             case "watch" -> {
                 String videoID = request.getParameter("v");
                 if (videoID != null && !videoID.isBlank()) {
@@ -145,7 +144,7 @@ public class PageManager {
                     getPage(ctx, "watch", Map.of("id", videoID));
                 } else getErrorPage(ctx, HttpStatus.NOT_FOUND);
             }
-            case "make" -> getPage(ctx, global.checkAuth(request) ? page : "login");
+            case "make" -> getPage(ctx, global.checkAuth(request) ? page : "login", Map.of("redirect", "make"));
             case "profile" -> {
                 if (global.checkAuth(request)) {
                     try {

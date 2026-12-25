@@ -6,7 +6,6 @@
 #results {
     display: flex;
     flex-direction: column;
-    padding: 20px;
     gap: 40px;
 }
 #empty-search {
@@ -20,6 +19,13 @@
     border-radius: 30px;
     height: fit-content;
     background-color: hsl(0, 0%, 80%);
+}
+.info {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    margin: 0px 40px;
+    width: 100%;
 }
 .top {
     display: flex;
@@ -35,6 +41,27 @@
     flex-direction: row;
     justify-content: space-between;
 }
+
+.thumbnail img {
+    --thumbnail-image-width: clamp(100px, 100dvw - var(--two-main-margin) - 349.8px, 480px);
+    width: var(--thumbnail-image-width);
+    height: calc(var(--thumbnail-image-width) * (3 / 4));
+}
+
+@media (max-width: 800px) {
+    .result {
+        flex-direction: column;
+    }
+    .thumbnail img {
+        --thumbnail-image-width: clamp(100px, 100dvw - var(--two-main-margin) - 20px, 800px);
+    }
+    .info {
+        --info-width: clamp(100px, 100dvw - var(--two-main-margin) - 40px, 800px);
+        width: var(--info-width);
+        margin: 0px;
+        padding: 0px 10px;
+    }
+}
 </style>
 <link rel="stylesheet" href="/css/video">
 <h1 id="header" th:text="|Search Results for '${search.query}'|">Search Results for </h1>
@@ -45,7 +72,7 @@
         <a class="thumbnail" th:href="*{link}">
             <img th:src="*{thumbnail}">
         </a>
-        <div style="display: flex; flex-direction: column; margin: 0px 40px; justify-content: space-between; width: 100%">
+        <div class="info">
             <div class="top">
                 <h2 th:text="*{title}">Video Title</h2>
                 <p th:text="*{description}">Video Description</p>

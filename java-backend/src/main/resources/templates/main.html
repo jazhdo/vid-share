@@ -247,7 +247,9 @@ header #pancake-search-top h2 {
     display: flex;
     flex-direction: column;
     flex: 1;
-    padding: clamp(10px, 5vw, 40px);
+    --main-margin: clamp(10px, 3vw, 40px);
+    --two-main-margin: calc(2 * var(--main-margin));
+    padding: var(--main-margin);
 }
     </style>
 </head>
