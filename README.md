@@ -14,7 +14,9 @@ A few tables containing information on users, likes, shares, videos, followers, 
 - Storage: Cloudflare R2 object storage
 
 ### Backend 
-Spring Boot Java
+- Javalin
+- Java 25
+- Maven
 
 ### Cloudflare Worker
 For interacting with the Cloudflare D1 and R2 modules
@@ -64,7 +66,7 @@ So far only tested on firefox, might not work on other browsers.
 ## Screenshots of it working
 ![Screenshot of the homepage](/homepage-screeny.png)
 
-## Weekly updates
+## Major weekly updates
 
 ### Week 3
 1. Storage now saves! (Previously on render hosting the databases were wiped on every new startup)
@@ -72,4 +74,7 @@ So far only tested on firefox, might not work on other browsers.
 
 ### Week 10
 1. Mobile support down to 350x350
-2. 
+2. Switched from Spring Boot to Javalin
+3. Typescript file support (although no typescript actually made it)
+4. Fully working /watch page
+5. FFmpeg video conversion so everything is a mp4 with 4:3 ratio
