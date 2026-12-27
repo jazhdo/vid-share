@@ -114,6 +114,21 @@ public class PageManager {
                 String query = request.getParameter("q");
 
                 if (query != null && query.trim().length() > 0) {
+                    // If the search is for a username
+                    if (query.startsWith("@")) {
+                        try {
+                            if (DB.executeFirst(new SQLStatement("SELECT id FROM users WHERE username = ?", query.substring(1))) != null) {
+                                ctx.addHeader("Location", ctx.scheme() + "://" + ctx.host() + "/" + query);
+                                ctx.status(HttpStatus.FOUND);
+                                return;
+                            }
+                        } catch (SQLException ex) {
+                            ex.printStackTrace();
+                            log.warn("Username search error: {}", ex.getMessage());
+                        } 
+                    }
+
+                    // Otherwise do a normal search
                     try {
                         List<SearchResult> searchResults = new ArrayList<>();
                         JSONArray results;
@@ -125,7 +140,7 @@ public class PageManager {
                         for (int i = 0; i < results.length(); i++) {
                             JSONObject result = results.getJSONObject(i);
                             searchResults.add(new SearchResult(
-                                "/watch?v=" + result.getString("id"), "data:image/webp;base64," + result.getString("thumbnail"), result.getString("title"), result.getString("description"), result.getString("uid"),
+                                "/watch?v=" + result.getString("id"), result.getString("thumbnail"), result.getString("title"), result.getString("description"), result.getString("uid"),
                                 result.getString("displayname"), result.getString("username"), result.getInt("views"), result.getInt("likes"), 0, formatTimestamp(result.getLong("timestamp"))
                             ));
                         }

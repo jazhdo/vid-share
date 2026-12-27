@@ -17,10 +17,11 @@
     padding: 20px;
 }
 #basic img {
-    width: 150px;
-    height: 150px;
+    --size: min(150px, 24vw);
+    width: var(--size);
+    height: var(--size);
     border-radius: 100px;
-    border: solid hsl(0, 0%, 70%) 9px;
+    border: solid hsl(0, 0%, 70%) clamp(5px, 1.5vw, 9px);
     user-select: none;
 }
 #names {
@@ -32,6 +33,7 @@
 #names h1, #names h2 {
     margin: 0px;
     padding: 0px;
+    word-wrap: anywhere;
 }
 #other {
     display: flex;

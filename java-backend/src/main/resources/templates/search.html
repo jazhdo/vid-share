@@ -70,7 +70,7 @@
     <!--/* Repeat this for each result */-->
     <div class="result" th:each="result : ${results}" th:object="${result}">
         <a class="thumbnail" th:href="*{link}">
-            <img th:src="*{thumbnail}">
+            <img th:src="|data:image/webp;base64,*{thumbnail}|">
         </a>
         <div class="info">
             <div class="top">

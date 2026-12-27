@@ -157,7 +157,7 @@ h2 {
     height: 100%;
     left: 0px;
     top: 0px;
-    position: absolute;
+    position: fixed;
     z-index: 200;
     background-color: hsla(0, 0%, 0%, 50%);
 }
@@ -169,12 +169,16 @@ h2 {
     background-color: hsl(0, 0%, 85%);
     border-radius: 70px;
     padding: 20px;
+    --size: min(min(500px, 100dvw - var(--two-main-margin) - 120px), min(500px, 100dvh - var(--two-main-margin) - 120px));
+    width: var(--size);
+    height: var(--size);
 }
 #upload-pfp h2 {
-    font-size: 32px;
+    font-size: clamp(16px, 7vw, 32px);
     font-weight: 500;
     margin-top: 5px;
     margin-bottom: 30px;
+    text-align: center;
 }
 #upload-pfp label {
     display: flex;
@@ -182,8 +186,9 @@ h2 {
     border-radius: 54px;
     background-color: hsl(0, 0%, 77%);
     border: 1px solid black;
-    width: 500px;
-    height: 500px;
+    --child-size: calc(var(--size) - 40px);
+    width: var(--child-size);
+    height: var(--child-size);
     padding: 25px;
     font-size: 22px;
     font-weight: 400;

@@ -82,7 +82,7 @@ public class Global {
             // Request logger
             config.routes.before(ctx -> {
                 HttpServletRequest req = ctx.req();
-                log.info("{} request recieved from {} to {}.", req.getMethod(), req.getRemoteHost(), req.getRequestURI());
+                log.info("{} request recieved from {} to {}.", req.getMethod(), ctx.host(), req.getRequestURI());
             });
 
             // Auth
