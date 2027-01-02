@@ -44,7 +44,7 @@ Scrimage webp conversion (an external dependency)
 - Firefox 162.0.2 Build #20261218144139 on macOS 15.7.3
 
 ## What it works on
-So far only tested on firefox, might not work on other browsers.
+Firefox. I recommend testing on a phone for week 10. It must actually run Gecko underneath though, no WebKit secretly being under there (All browsers on iPhone are WebKit run (I think)).
 
 ## Links (because a reviewer wanted to see them here)
 1. [Link 1](https://video.itsjaz.com) (Works probably)
